@@ -3841,3 +3841,74 @@ h2 {
   .theme-dark .metric-store-row strong { font-size: 9px; }
   .theme-dark .metric-store-row strong small { font-size: 7px; }
 }
+
+
+/* Compact dashboard cards: reduce the shared row height and remove excess whitespace. */
+.metrics { gap: 10px; align-items: stretch; }
+.metric {
+  min-height: 116px;
+  padding: 12px 14px;
+}
+.metric-heading { gap: 8px; margin-bottom: 6px; }
+.metric-icon {
+  width: 28px;
+  height: 28px;
+  flex-basis: 28px;
+  border-radius: 9px;
+}
+.metric h2 { margin-top: 0; margin-bottom: 3px; }
+.metric .metric-potential { margin-top: 2px; margin-bottom: 2px; }
+.metric.has-store-stats {
+  min-height: 116px;
+  padding: 11px 13px 9px;
+}
+.metric.has-store-stats .metric-heading { margin-bottom: 5px; }
+.metric-store-list { gap: 1px; }
+.metric-store-row {
+  min-height: 20px;
+  padding: 2px 6px;
+  gap: 6px;
+  border-radius: 7px;
+}
+.metric-store-rank,
+.metric-store-name,
+.metric-store-row strong { line-height: 1.15; }
+.theme-dark .metric {
+  min-height: 116px;
+  padding: 12px 14px;
+}
+.theme-dark .metric-heading { gap: 8px; margin-bottom: 6px; }
+.theme-dark .metric-icon { width: 28px; height: 28px; flex-basis: 28px; }
+.theme-dark .metric.has-store-stats {
+  min-height: 116px;
+  padding: 11px 13px 9px;
+}
+.theme-dark .metric.has-store-stats .metric-heading { margin-bottom: 5px; }
+.theme-dark .metric-store-list { gap: 1px; }
+.theme-dark .metric-store-row { min-height: 20px; padding: 2px 6px; gap: 6px; }
+@media (max-width: 720px) {
+  .metrics { gap: 8px; }
+  .metric,
+  .theme-dark .metric {
+    min-height: 104px;
+    padding: 9px 10px;
+  }
+  .metric-heading,
+  .theme-dark .metric-heading { gap: 6px; margin-bottom: 5px; }
+  .metric-icon,
+  .theme-dark .metric-icon { width: 25px; height: 25px; flex-basis: 25px; }
+  .metric.has-store-stats,
+  .theme-dark .metric.has-store-stats {
+    min-height: 104px;
+    padding: 8px 8px 7px;
+  }
+  .metric.has-store-stats .metric-heading,
+  .theme-dark .metric.has-store-stats .metric-heading { margin-bottom: 3px; }
+  .metric-store-row,
+  .theme-dark .metric-store-row {
+    min-height: 18px;
+    grid-template-columns: 11px minmax(0, 1fr) auto;
+    gap: 3px;
+    padding: 2px 3px;
+  }
+}
