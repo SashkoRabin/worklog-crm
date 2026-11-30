@@ -3648,3 +3648,49 @@ h2 {
     height: 26px;
   }
 }
+
+
+/* Final chart treatment: compact monthly trend, aligned beside the metric values. */
+.theme-dark .metric { padding-bottom: 16px; }
+.theme-dark .metric-sparkline {
+  top: 50%;
+  right: 15px;
+  bottom: auto;
+  width: 106px;
+  height: 36px;
+  transform: translateY(-12%);
+  opacity: .88;
+  filter: none;
+}
+.theme-dark .metric h2,
+.theme-dark .metric .metric-potential,
+.theme-dark .metric small {
+  max-width: calc(100% - 112px);
+}
+.theme-dark .metric h2 { font-size: clamp(18px, 1.5vw, 23px); }
+.theme-dark .calendar-card .day.outside-month:disabled {
+  opacity: .22;
+  cursor: default;
+  pointer-events: none;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.theme-dark .calendar-card .day.outside-month:disabled b { color: #777183; }
+.theme-dark .calendar-card .day.outside-month:disabled .day-events,
+.theme-dark .calendar-card .day.outside-month:disabled .off-label { display: none; }
+@media (max-width: 720px) {
+  .theme-dark .metric { padding-bottom: 39px; }
+  .theme-dark .metric-sparkline {
+    top: auto;
+    right: 9px;
+    bottom: 8px;
+    width: 68px;
+    height: 24px;
+    transform: none;
+  }
+  .theme-dark .metric h2,
+  .theme-dark .metric .metric-potential,
+  .theme-dark .metric small { max-width: 100%; }
+}
