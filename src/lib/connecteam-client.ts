@@ -45,26 +45,59 @@ export async function syncConnecteamIfConnected() {
     const connected = await isConnecteamConnected();
     if (!connected) return { synced: false as const };
     const result = await syncConnecteamCalendar();
+    if (result.imported > 0) invalidateUserShiftsCache();
     return { synced: true as const, imported: result.imported };
   } catch {
     return { synced: false as const };
   }
 }
 
-export async function loadUserShifts(userId: string) {
+const SHIFT_CACHE_TTL_MS = 20_000;
+const shiftCache = new Map<string, { rows: Shift[]; expiresAt: number }>();
+const shiftRequests = new Map<string, Promise<Shift[]>>();
+
+export function invalidateUserShiftsCache(userId?: string) {
+  if (userId) {
+    shiftCache.delete(userId);
+    shiftRequests.delete(userId);
+    return;
+  }
+  shiftCache.clear();
+  shiftRequests.clear();
+}
+
+/**
+ * Reuse fresh shift data between dashboard routes and deduplicate concurrent
+ * requests. Mutations and successful Connecteam imports invalidate this cache.
+ */
+export async function loadUserShifts(userId: string, options: { force?: boolean } = {}) {
   if (!supabase) return [] as Shift[];
-  const { data: rows, error } = await supabase
-    .from("shifts")
-    // Keep the dashboard payload intentional; this query runs on every initial
-    // load and does not need database timestamps or unrelated future columns.
-    .select("id,work_date,store,shift_name,shift_type,hours,hourly_rate,notes,source,external_id")
-    .eq("user_id", userId)
-    .order("work_date", { ascending: false });
-  if (error) throw error;
-  return ((rows as Shift[]) || []).map((shift) => ({
-    ...shift,
-    store: normalizeStoreName(shift.store),
-  }));
+  const cached = shiftCache.get(userId);
+  if (!options.force && cached && cached.expiresAt > Date.now()) return cached.rows;
+  const pending = shiftRequests.get(userId);
+  if (!options.force && pending) return pending;
+
+  const request = (async () => {
+    const { data: rows, error } = await supabase
+      .from("shifts")
+      .select("id,work_date,store,shift_name,shift_type,hours,hourly_rate,notes,source,external_id")
+      .eq("user_id", userId)
+      .order("work_date", { ascending: false });
+    if (error) throw error;
+    const normalized = ((rows as Shift[]) || []).map((shift) => ({
+      ...shift,
+      store: normalizeStoreName(shift.store),
+    }));
+    shiftCache.set(userId, { rows: normalized, expiresAt: Date.now() + SHIFT_CACHE_TTL_MS });
+    return normalized;
+  })();
+
+  shiftRequests.set(userId, request);
+  try {
+    return await request;
+  } finally {
+    if (shiftRequests.get(userId) === request) shiftRequests.delete(userId);
+  }
 }
 
 export async function dismissConnecteamShift(userId: string, externalId: string) {
