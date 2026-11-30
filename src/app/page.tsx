@@ -131,18 +131,27 @@ function LangPicker({
 }
 function Sparkline({ values }: { values: number[] }) {
   const width = 112;
-  const height = 38;
+  const height = 36;
   const max = Math.max(...values, 1);
-  const min = Math.min(...values, 0);
-  const range = Math.max(max - min, 1);
-  const points = values.map((value, index) => {
-    const x = values.length <= 1 ? width / 2 : (index / (values.length - 1)) * width;
-    const y = height - 4 - ((value - min) / range) * (height - 8);
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  }).join(" ");
+  const points = values.map((value, index) => ({
+    x: values.length <= 1 ? width / 2 : (index / (values.length - 1)) * width,
+    y: height - 5 - (value / max) * (height - 10),
+  }));
+  const line = points.reduce((path, point, index) => {
+    if (index === 0) return `M ${point.x} ${point.y}`;
+    const previous = points[index - 1];
+    const middleX = (previous.x + point.x) / 2;
+    const middleY = (previous.y + point.y) / 2;
+    return `${path} Q ${previous.x} ${previous.y} ${middleX} ${middleY}`;
+  }, "") + (points.length ? ` T ${points[points.length - 1].x} ${points[points.length - 1].y}` : "");
+  const area = points.length
+    ? `${line} L ${width} ${height} L 0 ${height} Z`
+    : "";
   return (
     <svg className="metric-sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={area} fill="currentColor" opacity=".09" />
+      <path d={line} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      {points.length > 0 && <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y} r="2.2" fill="currentColor" />}
     </svg>
   );
 }
@@ -307,6 +316,15 @@ export default function Home() {
       .filter((shift) => shift.store === mainStoreName && Number(shift.work_date.slice(8, 10)) === index + 1)
       .reduce((sum, shift) => sum + shift.hours, 0),
   );
+  // Group the complete calendar month into five readable 7-day trend points.
+  // The final bucket contains only the remaining days of this month.
+  const toWeeklyTrend = (dailyValues: number[]) =>
+    Array.from({ length: Math.ceil(daysInMonth / 7) }, (_, index) =>
+      dailyValues.slice(index * 7, (index + 1) * 7).reduce((sum, value) => sum + value, 0),
+    );
+  const earnedTrend = toWeeklyTrend(dailyEarned);
+  const workedTrend = toWeeklyTrend(dailyWorkedHours);
+  const mainStoreTrend = toWeeklyTrend(dailyMainStoreHours);
   const calendarStart = addDays(startOfMonth(month), -((getDay(startOfMonth(month)) + 6) % 7));
   const calendarDays = Array.from({ length: 42 }, (_, index) => addDays(calendarStart, index));
   const upcomingShifts = useMemo(() => {
@@ -611,7 +629,7 @@ export default function Home() {
             value={money(earned)}
             caption={format(month, "LLLL", { locale: locales[lang] })}
             potential={{ label: t.potential, value: money(potentialEarned) }}
-            trend={dailyEarned}
+            trend={earnedTrend}
           />
           <Metric
             icon={<Clock3 />}
@@ -619,7 +637,7 @@ export default function Home() {
             value={`${hours} h`}
             caption={`${actualOwn.length} ${t.shifts}`}
             potential={{ label: t.potential, value: `${potentialHours} h` }}
-            trend={dailyWorkedHours}
+            trend={workedTrend}
           />
           <Metric
             icon={<MapPin />}
@@ -630,7 +648,7 @@ export default function Home() {
                 ? `${Math.round((byStore[0][1] / Math.max(hours, 1)) * 100)}%`
                 : t.empty
             }
-            trend={dailyMainStoreHours}
+            trend={mainStoreTrend}
           />
         </div>}
         <div className={`calendar-editor-layout ${isShiftEditorOpen ? "is-editing" : ""}`}>
@@ -681,19 +699,20 @@ export default function Home() {
               return (
                 <button
                   type="button"
-                  className={`day ${daily.length ? "workday" : isPast ? "day-off" : ""} ${hasNote ? "has-note" : ""} ${isToday ? "today" : ""} ${isSelected ? "selected" : ""} ${!isCurrentMonth ? "outside-month" : ""}`}
+                  className={`day ${daily.length && isCurrentMonth ? "workday" : isPast ? "day-off" : ""} ${hasNote && isCurrentMonth ? "has-note" : ""} ${isToday ? "today" : ""} ${isSelected ? "selected" : ""} ${!isCurrentMonth ? "outside-month" : ""}`}
                   key={day.toString()}
+                  disabled={!isCurrentMonth}
                   aria-pressed={isSelected}
-                  aria-label={`${format(day, "d MMMM yyyy", { locale: locales[lang] })}. ${daily.length ? shiftSummary : isPast ? t.dayOff : ""}`}
+                  aria-label={`${format(day, "d MMMM yyyy", { locale: locales[lang] })}. ${!isCurrentMonth ? "" : daily.length ? shiftSummary : isPast ? t.dayOff : ""}`}
                   onClick={() => {
-                    if (!isCurrentMonth) setMonth(day);
+                    if (!isCurrentMonth) return;
                     setDate(format(day, "yyyy-MM-dd"));
                     setEditing(null);
                     setIsShiftEditorOpen(true);
                   }}
                 >
                   <b>{format(day, "d")}</b>
-                  {daily.length > 0 ? (
+                  {isCurrentMonth && daily.length > 0 ? (
                     <span className="day-events">
                       {daily.map((shift) => {
                         const range = shift.shift_name.match(/\d{1,2}:\d{2}\s*[–—-]\s*\d{1,2}:\d{2}/)?.[0] ?? shift.shift_name;
@@ -708,7 +727,7 @@ export default function Home() {
                         );
                       })}
                     </span>
-                  ) : isPast && isCurrentMonth ? (
+                  ) : isCurrentMonth && isPast ? (
                     <span className="off-label"><CalendarDays size={13} />{t.dayOff}</span>
                   ) : null}
                 </button>
