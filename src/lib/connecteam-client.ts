@@ -95,6 +95,11 @@ export function invalidateUserShiftsCache(userId?: string) {
  */
 export async function loadUserShifts(userId: string, options: { force?: boolean } = {}) {
   if (!supabase) return [] as Shift[];
+  if (options.force) {
+    shiftCache.delete(userId);
+    shiftRequests.delete(userId);
+    shiftCacheVersions.set(userId, (shiftCacheVersions.get(userId) ?? 0) + 1);
+  }
   const cached = shiftCache.get(userId);
   if (!options.force && cached && cached.expiresAt > Date.now()) return cached.rows;
   const pending = shiftRequests.get(userId);
