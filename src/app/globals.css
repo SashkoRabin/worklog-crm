@@ -4020,3 +4020,14 @@ h2 {
   line-height: 1.15;
   font-weight: 650;
 }
+
+
+/* Desktop/tablet calendar: keep store labels at 12px in both themes.
+   Mobile calendar intentionally keeps its compact dot-only layout. */
+@media (min-width: 721px) {
+  .calendar-card .event-title,
+  .theme-dark .calendar-card .event-title {
+    font-size: 12px;
+    line-height: 1.15;
+  }
+}
