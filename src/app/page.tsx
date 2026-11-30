@@ -15,6 +15,7 @@ import {
 } from "date-fns";
 import {
   BarChart3,
+  Award,
   UserRound,
   CalendarDays,
   ChevronLeft,
@@ -477,6 +478,10 @@ export default function Home() {
             <BarChart3 />
             {t.analytics}
           </Link>
+          <Link href="/achievements">
+            <Award />
+            {t.achievements}
+          </Link>
           <Link href="/profile">
             <UserRound />
             {lang === "ru" ? "Профиль" : lang === "cs" ? "Profil" : "Profile"}
@@ -737,6 +742,7 @@ export default function Home() {
         active="calendar"
         calendar={t.calendar}
         analytics={t.analytics}
+        achievements={t.achievements}
         profile={lang === "ru" ? "Профиль" : lang === "cs" ? "Profil" : "Profile"}
         settings={t.settings}
         onSettings={() => setDialog("quick")}
