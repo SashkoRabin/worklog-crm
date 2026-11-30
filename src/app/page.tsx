@@ -44,6 +44,9 @@ import {
 import { supabase } from "@/lib/supabase";
 import { copy, isWorkedShift, Lang, locales, money, Shift } from "@/lib/worklog";
 import { MobileNav } from "@/components/mobile-nav";
+import { MetricCard } from "@/components/ui/metric-card";
+import { PageHeader } from "@/components/ui/page-header";
+import { PageState } from "@/components/ui/page-state";
 
 const connecteamText = {
   en: { title: "Connecteam", intro: "Paste your personal Calendar Sync link. Planned shifts never affect earnings until you add actual hours.", link: "Personal calendar link", connect: "Connect & sync", sync: "Sync now", syncing: "Syncing…", disconnect: "Disconnect", connected: "Connected", planned: "Planned" },
@@ -129,85 +132,6 @@ function LangPicker({
     </label>
   );
 }
-function Sparkline({ values }: { values: number[] }) {
-  const width = 112;
-  const height = 36;
-  const max = Math.max(...values, 1);
-  const points = values.map((value, index) => ({
-    x: values.length <= 1 ? width / 2 : (index / (values.length - 1)) * width,
-    y: height - 5 - (value / max) * (height - 10),
-  }));
-  const line = points.reduce((path, point, index) => {
-    if (index === 0) return `M ${point.x} ${point.y}`;
-    const previous = points[index - 1];
-    const middleX = (previous.x + point.x) / 2;
-    const middleY = (previous.y + point.y) / 2;
-    return `${path} Q ${previous.x} ${previous.y} ${middleX} ${middleY}`;
-  }, "") + (points.length ? ` T ${points[points.length - 1].x} ${points[points.length - 1].y}` : "");
-  const area = points.length
-    ? `${line} L ${width} ${height} L 0 ${height} Z`
-    : "";
-  return (
-    <svg className="metric-sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
-      <path d={area} fill="currentColor" opacity=".09" />
-      <path d={line} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      {points.length > 0 && <circle cx={points[points.length - 1].x} cy={points[points.length - 1].y} r="2.2" fill="currentColor" />}
-    </svg>
-  );
-}
-
-function Metric({
-  icon,
-  label,
-  value,
-  caption,
-  potential,
-  trend,
-  storeStats,
-  countLabel,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  caption: string;
-  potential?: { label: string; value: string };
-  trend?: number[];
-  storeStats?: { name: string; count: number }[];
-  countLabel?: string;
-}) {
-  return (
-    <article className={`metric card ${storeStats ? "has-store-stats" : ""}`}>
-      <div className="metric-heading">
-        <span className="metric-icon" aria-hidden="true">{icon}</span>
-        <p>{label}</p>
-      </div>
-      {storeStats ? (
-        <div className="metric-store-list">
-          {storeStats.slice(0, 3).map((store, index) => (
-            <div className={`metric-store-row ${index === 0 ? "primary-store" : ""}`} key={store.name}>
-              <span className="metric-store-rank">{index + 1}</span>
-              <span className="metric-store-name" title={store.name}>{store.name}</span>
-              <strong>{store.count} <small>{countLabel}</small></strong>
-            </div>
-          ))}
-          {storeStats.length === 0 && <p className="metric-store-empty">{caption}</p>}
-        </div>
-      ) : (
-        <>
-          <h2>{value}</h2>
-          {potential && (
-            <p className="metric-potential">
-              <span>{potential.label}</span> {potential.value}
-            </p>
-          )}
-          <small>{caption}</small>
-          {trend && trend.length > 0 && <Sparkline values={trend} />}
-        </>
-      )}
-    </article>
-  );
-}
-
 export default function Home() {
   const [lang, setLang] = useState<Lang>("en"),
     [theme, setTheme] = useState<"light" | "dark">(
@@ -608,36 +532,34 @@ export default function Home() {
         </div>
       </aside>
       <section className="content">
-        <header>
-          <div>
-            <p className="eyebrow">{t.dashboard}</p>
-            <h1>{greeting}</h1>
-          </div>
-          <button
-            className="primary"
-            onClick={() => {
-              setDate(today);
-              setEditing(null);
-              setIsShiftEditorOpen(true);
-            }}
-          >
-            <Plus />
-            {t.add}
-          </button>
-        </header>
+        <PageHeader
+          eyebrow={t.dashboard}
+          title={greeting}
+          action={
+            <button
+              className="primary"
+              onClick={() => {
+                setDate(today);
+                setEditing(null);
+                setIsShiftEditorOpen(true);
+              }}
+            >
+              <Plus />
+              {t.add}
+            </button>
+          }
+        />
         {dataState === "loading" ? (
-          <section className="card data-state-card" aria-live="polite">
-            <span className="spinner" />
-            <strong>{t.loadingAnalytics}</strong>
-          </section>
+          <PageState kind="loading" title={t.loadingAnalytics} icon={<span className="spinner" />} />
         ) : dataState === "error" ? (
-          <section className="card data-state-card data-state-error" role="alert">
-            <strong>{t.loadError}</strong>
-            <p>{dataError}</p>
-            <button className="primary" onClick={() => setReloadKey((value) => value + 1)}>{t.retry}</button>
-          </section>
+          <PageState
+            kind="error"
+            title={t.loadError}
+            description={dataError}
+            action={<button className="primary" onClick={() => setReloadKey((value) => value + 1)}>{t.retry}</button>}
+          />
         ) : <div className="metrics">
-          <Metric
+          <MetricCard
             icon={<WalletCards />}
             label={t.earned}
             value={money(earned)}
@@ -645,7 +567,7 @@ export default function Home() {
             potential={{ label: t.potential, value: money(potentialEarned) }}
             trend={earnedTrend}
           />
-          <Metric
+          <MetricCard
             icon={<Clock3 />}
             label={t.worked}
             value={`${hours} h`}
@@ -653,7 +575,7 @@ export default function Home() {
             potential={{ label: t.potential, value: `${potentialHours} h` }}
             trend={workedTrend}
           />
-          <Metric
+          <MetricCard
             icon={<MapPin />}
             label={t.mainStore}
             value=""
