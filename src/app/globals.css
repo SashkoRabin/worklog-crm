@@ -3566,3 +3566,35 @@ h2 {
 @media (prefers-reduced-motion: reduce) {
   .theme-dark .calendar-card .day { transition: none; }
 }
+
+
+/* Compact calendar cells: reduce vertical bulk while keeping two shifts readable. */
+@media (min-width: 721px) {
+  .theme-dark .calendar-card .day {
+    min-height: 82px;
+    padding: 7px 8px 6px;
+    gap: 5px;
+  }
+  .theme-dark .calendar-card .day b {
+    width: 22px;
+    height: 22px;
+    font-size: 12px;
+  }
+  .theme-dark .calendar-card .day-events { gap: 3px; }
+  .theme-dark .calendar-card .event-dot { height: 16px; }
+  .theme-dark .calendar-card .event-title { font-size: 9px; line-height: 1.15; }
+  .theme-dark .calendar-card .event-time { font-size: 7px; line-height: 1.1; }
+  .theme-dark .calendar-card .event-hours { font-size: 8px; }
+}
+@media (max-width: 1100px) and (min-width: 721px) {
+  .theme-dark .calendar-card .day { min-height: 74px; padding: 6px 5px; gap: 4px; }
+  .theme-dark .calendar-card .day b { width: 20px; height: 20px; font-size: 11px; }
+}
+@media (max-width: 720px) {
+  .theme-dark .calendar-card .day { min-height: 50px; padding: 4px 2px; gap: 3px; }
+  .theme-dark .calendar-card .day b { width: 20px; height: 20px; font-size: 10px; }
+}
+@media (max-width: 390px) {
+  .theme-dark .calendar-card .day { min-height: 44px; padding: 3px 1px; gap: 2px; }
+  .theme-dark .calendar-card .day b { width: 18px; height: 18px; font-size: 10px; }
+}
