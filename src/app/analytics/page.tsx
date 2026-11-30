@@ -250,6 +250,7 @@ export default function Analytics() {
           eyebrow={a.subtitle}
           title={a.title}
           description={a.description}
+          descriptionClassName="an-description"
           action={<div className="an-month"><span>{a.thisMonth}</span><strong>{format(now, "LLLL yyyy", { locale: locales[lang] })}</strong></div>}
         />
 
