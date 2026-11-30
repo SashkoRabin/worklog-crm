@@ -84,6 +84,7 @@ export default function AchievementsPage() {
   const [state, setState] = useState<"loading"|"ready"|"error">("loading");
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [mobileMenu, setMobileMenu] = useState(false);
   const t = copy[lang], a = messages[lang];
 
   useEffect(() => {
@@ -150,6 +151,7 @@ export default function AchievementsPage() {
         <div className="achievement-grid">{items.filter((item) => item.category === "streak").map((item) => <AchievementCard key={item.id} item={item} lang={lang} labels={a}/>)}</div>
       </>}
     </section>
-    <MobileNav active="achievements" calendar={a.calendar} analytics={a.analytics} achievements={a.achievements} profile={a.profile} settings={t.settings} onSettings={() => { window.location.href = "/profile"; }}/>
+    <MobileNav active="achievements" calendar={a.calendar} analytics={a.analytics} achievements={a.achievements} profile={a.profile} settings={t.settings} onSettings={() => setMobileMenu(true)}/>
+    {mobileMenu && <div className="overlay mobile-sheet-overlay" onMouseDown={() => setMobileMenu(false)}><section className="mobile-sheet" role="dialog" aria-modal="true" aria-label={t.settings} onMouseDown={(event) => event.stopPropagation()}><span className="sheet-handle"/><div className="mobile-sheet-head"><h2>{t.settings}</h2><button type="button" className="close" onClick={() => setMobileMenu(false)} aria-label={t.close}>×</button></div><div className="mobile-setting-row"><span>{t.theme}</span><button type="button" className="setting-action" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon/> : <Sun/>}{theme === "light" ? t.dark : t.light}</button></div><div className="mobile-setting-row"><span>{t.language}</span><label className="language"><Globe2 size={15}/><select aria-label={t.language} value={lang} onChange={(event) => setLang(event.target.value as Lang)}><option value="en">English</option><option value="ru">Русский</option><option value="cs">Čeština</option></select></label></div></section></div>}
   </main>;
 }
