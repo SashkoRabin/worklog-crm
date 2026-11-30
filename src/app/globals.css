@@ -4016,7 +4016,7 @@ h2 {
 
 /* Improve store-name readability in calendar without changing day-cell dimensions. */
 .calendar-card .event-title {
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.15;
   font-weight: 650;
 }
