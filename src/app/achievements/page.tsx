@@ -7,7 +7,7 @@ import { parseISO } from "date-fns";
 import { Award, BarChart3, CalendarDays, CheckCircle2, Clock3, Flame, Globe2, Moon, RefreshCw, Settings2, Sun, Trophy, UserRound } from "lucide-react";
 import { loadUserShifts } from "@/lib/connecteam-client";
 import type { Shift, Lang } from "@/lib/worklog";
-import { isWorkedShift, copy } from "@/lib/worklog";
+import { isWorkedShift, normalizeStoreName, copy } from "@/lib/worklog";
 import { supabase } from "@/lib/supabase";
 import { MobileNav } from "@/components/mobile-nav";
 import { PageHeader } from "@/components/ui/page-header";
@@ -75,10 +75,10 @@ function getMonthlyStats(shifts: Shift[]) {
     const month = shift.work_date.slice(0, 7);
     const current = grouped.get(month) ?? { hours:0, stores:new Set<string>() };
     current.hours += Number(shift.hours || 0);
-    if (shift.store?.trim()) current.stores.add(shift.store.trim().toLocaleLowerCase());
+    if (shift.store?.trim()) current.stores.add(normalizeStoreName(shift.store.trim()).toLocaleLowerCase());
     grouped.set(month, current);
   }
-  const currentMonth = new Date().toISOString().slice(0, 7);
+  const now = new Date();\n  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const completed = [...grouped.entries()].filter(([month]) => month < currentMonth).map(([, stats]) => stats);
   const all = [...grouped.values()];
   return {
@@ -98,7 +98,7 @@ function AchievementCard({ item, lang, labels }: { item: Achievement; lang: Lang
     <div className="achievement-copy">
       <h3>{item.title}</h3>
       <p>{item.description}</p>
-      {done ? <div className="achievement-unlocked-label"><CheckCircle2 size={14}/>{labels.unlocked}</div> : <div className="achievement-progress"><div className="achievement-progress-track"><i style={{width:`${percent}%`}}/></div><small>{formattedValue} / {item.target}{item.category !== "streak" ? " h" : ` ${labels.days}`}</small></div>}
+      {done ? <div className="achievement-unlocked-label"><CheckCircle2 size={14}/>{labels.unlocked}</div> : <div className="achievement-progress"><div className="achievement-progress-track"><i style={{width:`${percent}%`}}/></div><small>{formattedValue} / {item.target}{item.category === "monthly" ? " h" : item.category === "streak" ? ` ${labels.days}` : ""}</small></div>}
     </div>
   </article>;
 }
