@@ -36,6 +36,7 @@ import {
 import { getStoreDisplayName, stores } from "@/lib/stores";
 import {
   dismissConnecteamShift,
+  invalidateUserShiftsCache,
   loadUserShifts,
   syncConnecteamCalendar,
   syncConnecteamDay,
@@ -383,6 +384,7 @@ export default function Home() {
           console.error("Unable to save shift", error);
           return;
         }
+        invalidateUserShiftsCache(user.id);
         if (convertingConnecteam && editing.external_id) {
           await dismissConnecteamShift(user.id, editing.external_id);
         }
@@ -399,6 +401,7 @@ export default function Home() {
           console.error("Unable to create shift", error);
           return;
         }
+        invalidateUserShiftsCache(user.id);
       }
     }
     setEditing(null);
@@ -413,6 +416,7 @@ export default function Home() {
         await dismissConnecteamShift(user.id, shift.external_id);
       }
       const { error } = await supabase.from("shifts").delete().eq("id", shift.id);
+      if (!error) invalidateUserShiftsCache(user.id);
       if (error) {
         setShifts((all) => [shift, ...all]);
         console.error("Unable to delete shift", error);
@@ -425,7 +429,7 @@ export default function Home() {
     setDaySyncError("");
     try {
       await syncConnecteamDay(date);
-      const freshRows = await loadUserShifts(user.id);
+      const freshRows = await loadUserShifts(user.id, { force: true });
       setShifts(freshRows);
       setEditing(null);
     } catch (error) {
@@ -437,7 +441,7 @@ export default function Home() {
   }
   async function refreshShifts() {
     if (!user) return;
-    setShifts(await loadUserShifts(user.id));
+    setShifts(await loadUserShifts(user.id, { force: true }));
   }
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
