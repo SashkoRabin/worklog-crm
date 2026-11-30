@@ -145,8 +145,10 @@ function Metric({
 }) {
   return (
     <article className="metric card">
-      <span className="metric-icon">{icon}</span>
-      <p>{label}</p>
+      <div className="metric-heading">
+        <span className="metric-icon" aria-hidden="true">{icon}</span>
+        <p>{label}</p>
+      </div>
       <h2>{value}</h2>
       {potential && (
         <p className="metric-potential">
@@ -272,6 +274,8 @@ export default function Home() {
     start: startOfMonth(month),
     end: endOfMonth(month),
   });
+  const calendarStart = addDays(startOfMonth(month), -((getDay(startOfMonth(month)) + 6) % 7));
+  const calendarDays = Array.from({ length: 42 }, (_, index) => addDays(calendarStart, index));
   const upcomingShifts = useMemo(() => {
     const parseRange = (value: string) => {
       const normalized = value.replace(/[–—−]/g, "-").replace(/\s+/g, "");
@@ -624,52 +628,53 @@ export default function Home() {
               </button>
             </div>
           </div>
-          <div className="weekdays">
-            {["M", "T", "W", "T", "F", "S", "S"].map((item, index) => (
+          <div className="weekdays" aria-hidden="true">
+            {(lang === "ru" ? ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] : lang === "cs" ? ["Po", "Út", "St", "Čt", "Pá", "So", "Ne"] : ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]).map((item, index) => (
               <span key={index}>{item}</span>
             ))}
           </div>
-          <div className="calendar">
-            {Array.from({ length: (getDay(startOfMonth(month)) + 6) % 7 }).map(
-              (_, index) => (
-                <i key={index} />
-              ),
-            )}
-            {days.map((day) => {
-              const daily = own.filter((shift) =>
-                  isSameDay(parseISO(shift.work_date), day),
-                ),
+          <div className="calendar" role="group" aria-label={format(month, "LLLL yyyy", { locale: locales[lang] })}>
+            {calendarDays.map((day) => {
+              const daily = shifts.filter((shift) => shift.work_date === format(day, "yyyy-MM-dd")),
                 hasNote = daily.some((shift) => Boolean(shift.notes?.trim())),
                 isPast = day < new Date(new Date().setHours(0, 0, 0, 0)),
-                isToday = isSameDay(day, new Date());
+                isToday = isSameDay(day, new Date()),
+                isSelected = date === format(day, "yyyy-MM-dd"),
+                isCurrentMonth = isSameMonth(day, month),
+                shiftSummary = daily.map((shift) => `${getStoreDisplayName(shift.store, lang)}, ${shift.hours} h`).join("; ");
               return (
                 <button
-                  className={`day ${daily.length ? "workday" : isPast ? "day-off" : ""} ${hasNote ? "has-note" : ""} ${isToday ? "today" : ""}`}
+                  type="button"
+                  className={`day ${daily.length ? "workday" : isPast ? "day-off" : ""} ${hasNote ? "has-note" : ""} ${isToday ? "today" : ""} ${isSelected ? "selected" : ""} ${!isCurrentMonth ? "outside-month" : ""}`}
                   key={day.toString()}
+                  aria-pressed={isSelected}
+                  aria-label={`${format(day, "d MMMM yyyy", { locale: locales[lang] })}. ${daily.length ? shiftSummary : isPast ? t.dayOff : ""}`}
                   onClick={() => {
+                    if (!isCurrentMonth) setMonth(day);
                     setDate(format(day, "yyyy-MM-dd"));
-                    // A day can contain more than one shift. Open the day
-                    // overview first, so a click never silently picks the
-                    // first record and hides the rest.
                     setEditing(null);
                     setIsShiftEditorOpen(true);
                   }}
                 >
                   <b>{format(day, "d")}</b>
-                  {daily.length
-                    ? daily.slice(0, 2).map((shift) => (
-                        <span
-                          className={`event ${isWorkedShift(shift) ? "worked" : "upcoming"}`}
-                          key={shift.id}
-                        >
-                          <span className="event-title">{getStoreDisplayName(shift.store, lang)} · {shift.hours} h</span>
-                          <span className="event-meta">
-                            {isWorkedShift(shift) ? t.workedType : t.upcoming} · {shift.source === "connecteam" ? t.connecteam : t.manual}
-                            {shift.notes && ` · ${shift.notes}`}
+                  {daily.length > 0 ? (
+                    <span className="day-events">
+                      {daily.map((shift) => {
+                        const range = shift.shift_name.match(/\d{1,2}:\d{2}\s*[–—-]\s*\d{1,2}:\d{2}/)?.[0] ?? shift.shift_name;
+                        const statusClass = shift.shift_type === "replacement" ? "replacement" : isWorkedShift(shift) ? "worked" : "upcoming";
+                        return (
+                          <span className={`event ${statusClass}`} key={shift.id} title={`${getStoreDisplayName(shift.store, lang)} · ${range} · ${shift.hours} h`}>
+                            <span className="event-dot" aria-hidden="true" />
+                            <span className="event-title">{getStoreDisplayName(shift.store, lang)}</span>
+                            <span className="event-time">{range}</span>
+                            <strong className="event-hours">{shift.hours} h</strong>
                           </span>
-                        </span>
-                      ))
-                    : isPast && <span className="off-label">{t.dayOff}</span>}
+                        );
+                      })}
+                    </span>
+                  ) : isPast && isCurrentMonth ? (
+                    <span className="off-label"><CalendarDays size={13} />{t.dayOff}</span>
+                  ) : null}
                 </button>
               );
             })}
