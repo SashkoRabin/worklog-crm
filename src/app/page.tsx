@@ -4,7 +4,6 @@ import Image from "next/image";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   addDays,
-  eachDayOfInterval,
   endOfMonth,
   format,
   getDay,
@@ -270,10 +269,6 @@ export default function Home() {
         {},
       ),
     ).sort((a, b) => b[1] - a[1]);
-  const days = eachDayOfInterval({
-    start: startOfMonth(month),
-    end: endOfMonth(month),
-  });
   const calendarStart = addDays(startOfMonth(month), -((getDay(startOfMonth(month)) + 6) % 7));
   const calendarDays = Array.from({ length: 42 }, (_, index) => addDays(calendarStart, index));
   const upcomingShifts = useMemo(() => {
@@ -639,7 +634,7 @@ export default function Home() {
                 hasNote = daily.some((shift) => Boolean(shift.notes?.trim())),
                 isPast = day < new Date(new Date().setHours(0, 0, 0, 0)),
                 isToday = isSameDay(day, new Date()),
-                isSelected = date === format(day, "yyyy-MM-dd"),
+                isSelected = isCurrentMonth && date === format(day, "yyyy-MM-dd"),
                 isCurrentMonth = isSameMonth(day, month),
                 shiftSummary = daily.map((shift) => `${getStoreDisplayName(shift.store, lang)}, ${shift.hours} h`).join("; ");
               return (
