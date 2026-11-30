@@ -7,7 +7,7 @@ import { format, parseISO } from "date-fns";
 import { enUS, ru, cs } from "date-fns/locale";
 import { loadUserShifts } from "@/lib/connecteam-client";
 import type { Shift } from "@/lib/worklog";
-import { ArrowLeft, Moon, Sun, UserRound, Target, Globe2, Save, LoaderCircle, CalendarDays, BarChart3, Trash2, ChevronDown, WalletCards, Link2, RefreshCw, CheckCircle2, Plus, CalendarClock, TrendingUp, CircleDollarSign } from "lucide-react";
+import { ArrowLeft, Moon, Sun, UserRound, Target, Globe2, Save, LoaderCircle, CalendarDays, BarChart3, Award, Trash2, ChevronDown, WalletCards, Link2, RefreshCw, CheckCircle2, Plus, CalendarClock, TrendingUp, CircleDollarSign } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { Lang, money } from "@/lib/worklog";
 import { MobileNav } from "@/components/mobile-nav";
@@ -276,7 +276,7 @@ export default function ProfilePage() {
   return <main className={`app-shell ${theme==="dark"?"theme-dark":""}`}>
     <aside className="sidebar">
       <div className="brand"><Image className="brand-logo" src="/yk-logo.png" alt="YK" width={36} height={36} priority/><span className="brand-name">YK WorkLog</span></div>
-      <nav><Link href="/"><CalendarDays/>{t.calendar}</Link><Link href="/analytics"><BarChart3/>{t.analytics}</Link><a className="active" aria-current="page"><UserRound/>{t.profile}</a></nav>
+      <nav><Link href="/"><CalendarDays/>{t.calendar}</Link><Link href="/analytics"><BarChart3/>{t.analytics}</Link><Link href="/achievements"><Award/>{t.achievements}</Link><a className="active" aria-current="page"><UserRound/>{t.profile}</a></nav>
       <div className="sidebar-bottom">
         <label className="language"><Globe2 size={15}/><select aria-label={t.language} value={lang} onChange={e=>setLang(e.target.value as Lang)}><option value="en">English</option><option value="ru">Русский</option><option value="cs">Čeština</option></select></label>
         <button onClick={()=>setTheme(theme==="light"?"dark":"light")}>{theme==="light"?<Moon/>:<Sun/>}{theme==="light"?t.dark:t.light}</button><small>{email}</small>
@@ -374,7 +374,7 @@ export default function ProfilePage() {
         {(error||notice)&&<div className={error?"profile-error":"profile-notice"} role={error?"alert":"status"}>{error||notice}</div>}
       </div>}
     </section>
-    <MobileNav active="profile" calendar={t.calendar} analytics={t.analytics} profile={t.profile} settings={t.settings} onSettings={()=>setMobileMenu(true)}/>
+    <MobileNav active="profile" calendar={t.calendar} analytics={t.analytics} achievements={t.achievements} profile={t.profile} settings={t.settings} onSettings={()=>setMobileMenu(true)}/>
     {mobileMenu&&<div className="overlay mobile-sheet-overlay" onMouseDown={()=>setMobileMenu(false)}><section className="mobile-sheet" role="dialog" aria-modal="true" aria-label={t.settings} onMouseDown={e=>e.stopPropagation()}><span className="sheet-handle"/><div className="mobile-sheet-head"><h2>{t.settings}</h2><button type="button" className="close" onClick={()=>setMobileMenu(false)} aria-label={t.close}>×</button></div><div className="mobile-setting-row"><span>{t.theme}</span><button type="button" className="setting-action" onClick={()=>setTheme(theme==="light"?"dark":"light")}>{theme==="light"?<Moon/>:<Sun/>}{theme==="light"?t.dark:t.light}</button></div><div className="mobile-setting-row"><span>{t.language}</span><label className="language"><Globe2 size={15}/><select aria-label={t.language} value={lang} onChange={e=>setLang(e.target.value as Lang)}><option value="en">English</option><option value="ru">Русский</option><option value="cs">Čeština</option></select></label></div></section></div>}
   </main>;
 }
