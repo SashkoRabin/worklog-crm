@@ -40,36 +40,36 @@ export async function syncConnecteamDay(date: string) {
   return data as { imported: number };
 }
 
-let backgroundSyncRequest: Promise<{ synced: false } | { synced: true; imported: number }> | null = null;
-let lastBackgroundSyncAt = 0;
+type BackgroundSyncResult = { synced: false } | { synced: true; imported: number };
+const backgroundSyncRequests = new Map<string, Promise<BackgroundSyncResult>>();
+const lastBackgroundSyncAt = new Map<string, number>();
 const BACKGROUND_SYNC_COOLDOWN_MS = 45_000;
 
-/**
- * Share one background sync across routes and avoid repeating the same
- * Connecteam check/import every time a user navigates between dashboard pages.
- */
-export function syncConnecteamIfConnected() {
-  if (backgroundSyncRequest) return backgroundSyncRequest;
-  if (Date.now() - lastBackgroundSyncAt < BACKGROUND_SYNC_COOLDOWN_MS) {
+/** Share a background sync per account across route navigation. */
+export function syncConnecteamIfConnected(userId = "current-session") {
+  const pending = backgroundSyncRequests.get(userId);
+  if (pending) return pending;
+  if (Date.now() - (lastBackgroundSyncAt.get(userId) ?? 0) < BACKGROUND_SYNC_COOLDOWN_MS) {
     return Promise.resolve({ synced: false as const });
   }
 
-  backgroundSyncRequest = (async () => {
+  const request = (async (): Promise<BackgroundSyncResult> => {
     try {
       const connected = await isConnecteamConnected();
       if (!connected) return { synced: false as const };
       const result = await syncConnecteamCalendar();
-      invalidateUserShiftsCache();
+      invalidateUserShiftsCache(userId === "current-session" ? undefined : userId);
       return { synced: true as const, imported: result.imported };
     } catch {
       return { synced: false as const };
     } finally {
-      lastBackgroundSyncAt = Date.now();
-      backgroundSyncRequest = null;
+      lastBackgroundSyncAt.set(userId, Date.now());
+      backgroundSyncRequests.delete(userId);
     }
   })();
 
-  return backgroundSyncRequest;
+  backgroundSyncRequests.set(userId, request);
+  return request;
 }
 
 const SHIFT_CACHE_TTL_MS = 20_000;
