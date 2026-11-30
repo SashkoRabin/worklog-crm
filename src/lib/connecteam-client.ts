@@ -40,17 +40,36 @@ export async function syncConnecteamDay(date: string) {
   return data as { imported: number };
 }
 
-/** Sync calendar when Connecteam is linked; no-op if disconnected or setup missing. */
-export async function syncConnecteamIfConnected() {
-  try {
-    const connected = await isConnecteamConnected();
-    if (!connected) return { synced: false as const };
-    const result = await syncConnecteamCalendar();
-    invalidateUserShiftsCache();
-    return { synced: true as const, imported: result.imported };
-  } catch {
-    return { synced: false as const };
+let backgroundSyncRequest: Promise<{ synced: false } | { synced: true; imported: number }> | null = null;
+let lastBackgroundSyncAt = 0;
+const BACKGROUND_SYNC_COOLDOWN_MS = 45_000;
+
+/**
+ * Share one background sync across routes and avoid repeating the same
+ * Connecteam check/import every time a user navigates between dashboard pages.
+ */
+export function syncConnecteamIfConnected() {
+  if (backgroundSyncRequest) return backgroundSyncRequest;
+  if (Date.now() - lastBackgroundSyncAt < BACKGROUND_SYNC_COOLDOWN_MS) {
+    return Promise.resolve({ synced: false as const });
   }
+
+  backgroundSyncRequest = (async () => {
+    try {
+      const connected = await isConnecteamConnected();
+      if (!connected) return { synced: false as const };
+      const result = await syncConnecteamCalendar();
+      invalidateUserShiftsCache();
+      return { synced: true as const, imported: result.imported };
+    } catch {
+      return { synced: false as const };
+    } finally {
+      lastBackgroundSyncAt = Date.now();
+      backgroundSyncRequest = null;
+    }
+  })();
+
+  return backgroundSyncRequest;
 }
 
 const SHIFT_CACHE_TTL_MS = 20_000;
