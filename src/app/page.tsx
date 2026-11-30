@@ -195,7 +195,7 @@ export default function Home() {
         setDataState("ready");
 
         // Optional Connecteam sync runs in the background and cannot block the dashboard.
-        void syncConnecteamIfConnected()
+        void syncConnecteamIfConnected(sessionUser.id)
           .then((result) => result.synced ? loadUserShifts(sessionUser.id) : null)
           .then((freshRows) => { if (active && freshRows) setShifts(freshRows); })
           .catch((error) => console.error("Background Connecteam refresh failed", error));
