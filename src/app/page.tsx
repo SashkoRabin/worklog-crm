@@ -129,18 +129,38 @@ function LangPicker({
     </label>
   );
 }
+function Sparkline({ values }: { values: number[] }) {
+  const width = 112;
+  const height = 38;
+  const max = Math.max(...values, 1);
+  const min = Math.min(...values, 0);
+  const range = Math.max(max - min, 1);
+  const points = values.map((value, index) => {
+    const x = values.length <= 1 ? width / 2 : (index / (values.length - 1)) * width;
+    const y = height - 4 - ((value - min) / range) * (height - 8);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+  return (
+    <svg className="metric-sparkline" viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 function Metric({
   icon,
   label,
   value,
   caption,
   potential,
+  trend,
 }: {
   icon: React.ReactNode;
   label: string;
   value: string;
   caption: string;
   potential?: { label: string; value: string };
+  trend?: number[];
 }) {
   return (
     <article className="metric card">
@@ -155,6 +175,7 @@ function Metric({
         </p>
       )}
       <small>{caption}</small>
+      {trend && trend.length > 0 && <Sparkline values={trend} />}
     </article>
   );
 }
@@ -269,6 +290,23 @@ export default function Home() {
         {},
       ),
     ).sort((a, b) => b[1] - a[1]);
+  const daysInMonth = endOfMonth(month).getDate();
+  const dailyEarned = Array.from({ length: daysInMonth }, (_, index) =>
+    actualOwn
+      .filter((shift) => Number(shift.work_date.slice(8, 10)) === index + 1)
+      .reduce((sum, shift) => sum + shift.hours * shift.hourly_rate, 0),
+  );
+  const dailyWorkedHours = Array.from({ length: daysInMonth }, (_, index) =>
+    actualOwn
+      .filter((shift) => Number(shift.work_date.slice(8, 10)) === index + 1)
+      .reduce((sum, shift) => sum + shift.hours, 0),
+  );
+  const mainStoreName = byStore[0]?.[0] ?? "";
+  const dailyMainStoreHours = Array.from({ length: daysInMonth }, (_, index) =>
+    actualOwn
+      .filter((shift) => shift.store === mainStoreName && Number(shift.work_date.slice(8, 10)) === index + 1)
+      .reduce((sum, shift) => sum + shift.hours, 0),
+  );
   const calendarStart = addDays(startOfMonth(month), -((getDay(startOfMonth(month)) + 6) % 7));
   const calendarDays = Array.from({ length: 42 }, (_, index) => addDays(calendarStart, index));
   const upcomingShifts = useMemo(() => {
@@ -573,6 +611,7 @@ export default function Home() {
             value={money(earned)}
             caption={format(month, "LLLL", { locale: locales[lang] })}
             potential={{ label: t.potential, value: money(potentialEarned) }}
+            trend={dailyEarned}
           />
           <Metric
             icon={<Clock3 />}
@@ -580,6 +619,7 @@ export default function Home() {
             value={`${hours} h`}
             caption={`${actualOwn.length} ${t.shifts}`}
             potential={{ label: t.potential, value: `${potentialHours} h` }}
+            trend={dailyWorkedHours}
           />
           <Metric
             icon={<MapPin />}
@@ -590,6 +630,7 @@ export default function Home() {
                 ? `${Math.round((byStore[0][1] / Math.max(hours, 1)) * 100)}%`
                 : t.empty
             }
+            trend={dailyMainStoreHours}
           />
         </div>}
         <div className={`calendar-editor-layout ${isShiftEditorOpen ? "is-editing" : ""}`}>
@@ -1040,8 +1081,16 @@ function ShiftCard({
                     key={item.id}
                     onClick={() => onSelectShift(item)}
                     aria-pressed={editing?.id === item.id}
+                    aria-label={`${getStoreDisplayName(item.store, lang)}, ${item.shift_name}, ${item.hours} h${item.notes?.trim() ? (lang === "ru" ? ", есть заметка" : lang === "cs" ? ", obsahuje poznámku" : ", has a note") : ""}`}
                   >
-                    <span>
+                    {item.notes?.trim() && (
+                      <span
+                        className="shift-note-indicator"
+                        title={lang === "ru" ? "Есть заметка" : lang === "cs" ? "Obsahuje poznámku" : "Has a note"}
+                        aria-label={lang === "ru" ? "Есть заметка" : lang === "cs" ? "Obsahuje poznámku" : "Has a note"}
+                      />
+                    )}
+                    <span className="day-shift-option-copy">
                       <b>{getStoreDisplayName(item.store, lang)}</b>
                       <small>{item.shift_name}</small>
                     </span>
