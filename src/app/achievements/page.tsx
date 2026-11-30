@@ -78,7 +78,8 @@ function getMonthlyStats(shifts: Shift[]) {
     if (shift.store?.trim()) current.stores.add(normalizeStoreName(shift.store.trim()).toLocaleLowerCase());
     grouped.set(month, current);
   }
-  const now = new Date();\n  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const now = new Date();
+  const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const completed = [...grouped.entries()].filter(([month]) => month < currentMonth).map(([, stats]) => stats);
   const all = [...grouped.values()];
   return {
