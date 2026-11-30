@@ -13,6 +13,8 @@ import { loadUserShifts, syncConnecteamIfConnected } from "@/lib/connecteam-clie
 import { copy, isWorkedShift, Lang, locales, money, Shift } from "@/lib/worklog";
 import { supabase } from "@/lib/supabase";
 import { MobileNav } from "@/components/mobile-nav";
+import { PageHeader } from "@/components/ui/page-header";
+import { PageState } from "@/components/ui/page-state";
 import { getStoreDisplayName } from "@/lib/stores";
 
 type Period = 6 | 12;
@@ -243,13 +245,16 @@ export default function Analytics() {
       </aside>
 
       <section className="content analytics-page analytics-v2">
-        <header className="an-header">
-          <div><p className="eyebrow">{a.subtitle}</p><h1>{a.title}</h1><p className="an-description">{a.description}</p></div>
-          <div className="an-month"><span>{a.thisMonth}</span><strong>{format(now, "LLLL yyyy", { locale: locales[lang] })}</strong></div>
-        </header>
+        <PageHeader
+          className="an-header"
+          eyebrow={a.subtitle}
+          title={a.title}
+          description={a.description}
+          action={<div className="an-month"><span>{a.thisMonth}</span><strong>{format(now, "LLLL yyyy", { locale: locales[lang] })}</strong></div>}
+        />
 
-        {dataState === "loading" ? <section className="card data-state-card" aria-live="polite"><span className="spinner"/><strong>{a.loading}</strong></section>
-        : dataState === "error" ? <section className="card data-state-card data-state-error" role="alert"><strong>{a.error}</strong><p>{dataError}</p><button className="primary" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={16}/>{a.retry}</button></section>
+        {dataState === "loading" ? <PageState kind="loading" title={a.loading} icon={<span className="spinner"/>}/>
+        : dataState === "error" ? <PageState kind="error" title={a.error} description={dataError} action={<button className="primary" onClick={() => setReloadKey((value) => value + 1)}><RefreshCw size={16}/>{a.retry}</button>}/>
         : <>
           <section className="card an-goal-card">
             <div className="an-goal-top">
