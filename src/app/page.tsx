@@ -675,8 +675,8 @@ export default function Home() {
                 hasNote = daily.some((shift) => Boolean(shift.notes?.trim())),
                 isPast = day < new Date(new Date().setHours(0, 0, 0, 0)),
                 isToday = isSameDay(day, new Date()),
-                isSelected = isCurrentMonth && date === format(day, "yyyy-MM-dd"),
                 isCurrentMonth = isSameMonth(day, month),
+                isSelected = isCurrentMonth && date === format(day, "yyyy-MM-dd"),
                 shiftSummary = daily.map((shift) => `${getStoreDisplayName(shift.store, lang)}, ${shift.hours} h`).join("; ");
               return (
                 <button
