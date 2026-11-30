@@ -36,6 +36,7 @@ export async function syncConnecteamDay(date: string) {
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || "Unable to sync this day from Connecteam.");
+  invalidateUserShiftsCache();
   return data as { imported: number };
 }
 
@@ -45,7 +46,7 @@ export async function syncConnecteamIfConnected() {
     const connected = await isConnecteamConnected();
     if (!connected) return { synced: false as const };
     const result = await syncConnecteamCalendar();
-    if (result.imported > 0) invalidateUserShiftsCache();
+    invalidateUserShiftsCache();
     return { synced: true as const, imported: result.imported };
   } catch {
     return { synced: false as const };
@@ -55,15 +56,18 @@ export async function syncConnecteamIfConnected() {
 const SHIFT_CACHE_TTL_MS = 20_000;
 const shiftCache = new Map<string, { rows: Shift[]; expiresAt: number }>();
 const shiftRequests = new Map<string, Promise<Shift[]>>();
+const shiftCacheVersions = new Map<string, number>();
 
 export function invalidateUserShiftsCache(userId?: string) {
   if (userId) {
     shiftCache.delete(userId);
     shiftRequests.delete(userId);
+    shiftCacheVersions.set(userId, (shiftCacheVersions.get(userId) ?? 0) + 1);
     return;
   }
   shiftCache.clear();
   shiftRequests.clear();
+  for (const [key, version] of shiftCacheVersions) shiftCacheVersions.set(key, version + 1);
 }
 
 /**
@@ -77,6 +81,7 @@ export async function loadUserShifts(userId: string, options: { force?: boolean 
   const pending = shiftRequests.get(userId);
   if (!options.force && pending) return pending;
 
+  const requestVersion = shiftCacheVersions.get(userId) ?? 0;
   const request = (async () => {
     const { data: rows, error } = await supabase
       .from("shifts")
@@ -88,7 +93,9 @@ export async function loadUserShifts(userId: string, options: { force?: boolean 
       ...shift,
       store: normalizeStoreName(shift.store),
     }));
-    shiftCache.set(userId, { rows: normalized, expiresAt: Date.now() + SHIFT_CACHE_TTL_MS });
+    if ((shiftCacheVersions.get(userId) ?? 0) === requestVersion) {
+      shiftCache.set(userId, { rows: normalized, expiresAt: Date.now() + SHIFT_CACHE_TTL_MS });
+    }
     return normalized;
   })();
 
