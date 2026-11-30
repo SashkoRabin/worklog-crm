@@ -236,7 +236,7 @@
 }
 .insights {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
   margin: 35px 0 18px;
 }
