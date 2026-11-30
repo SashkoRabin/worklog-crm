@@ -4012,3 +4012,11 @@ h2 {
 .theme-dark .achievement-card.is-unlocked { background:linear-gradient(135deg,rgba(32,182,138,.12),#171923 70%); }
 @media(max-width:760px){.achievements-summary{gap:9px;margin:18px 0}.achievement-stat{padding:14px 12px;border-radius:14px}.achievement-stat span{font-size:11px}.achievement-stat strong{font-size:22px}.achievement-grid{grid-template-columns:1fr;gap:10px}.achievement-card{padding:15px;gap:12px}.achievement-icon{flex-basis:46px;width:46px;height:46px;border-radius:14px}}
 @media(max-width:420px){.achievements-summary{grid-template-columns:1fr 1fr}.achievements-summary .achievement-stat:last-child{grid-column:1/-1}}
+
+
+/* Improve store-name readability in calendar without changing day-cell dimensions. */
+.calendar-card .event-title {
+  font-size: 11px;
+  line-height: 1.15;
+  font-weight: 650;
+}
