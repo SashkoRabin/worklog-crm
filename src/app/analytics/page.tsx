@@ -16,6 +16,7 @@ import { MobileNav } from "@/components/mobile-nav";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageState } from "@/components/ui/page-state";
 import { getStoreDisplayName } from "@/lib/stores";
+import { useWorklogPreferences } from "@/hooks/use-worklog-preferences";
 
 type Period = 6 | 12;
 type ChartMode = "actual" | "potential";
@@ -133,8 +134,7 @@ function TrendChart({ data, mode }: { data: { label: string; actualHours: number
   </div>;
 }
 export default function Analytics() {
-  const [lang, setLang] = useState<Lang>("en");
-  const [theme, setTheme] = useState<Theme>(() => readThemeCookie() || "light");
+  const { lang, setLang, theme, setTheme } = useWorklogPreferences(readThemeCookie() || "light");
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [dataState, setDataState] = useState<"loading" | "ready" | "error">("loading");
   const [dataError, setDataError] = useState("");
@@ -151,11 +151,6 @@ export default function Analytics() {
 
   useEffect(() => {
     let active = true;
-    const savedLang = localStorage.getItem("worklog-lang") as Lang | null;
-    const savedTheme = (readThemeCookie() || localStorage.getItem("worklog-theme")) as Theme | null;
-    if (savedLang && ["en", "ru", "cs"].includes(savedLang)) setLang(savedLang);
-    if (savedTheme) setTheme(savedTheme);
-    document.documentElement.dataset.theme = savedTheme || "light";
     const load = async () => {
       setDataState("loading"); setDataError("");
       try {
@@ -188,12 +183,6 @@ export default function Analytics() {
     return () => { active = false; };
   }, [reloadKey]);
 
-  useEffect(() => { localStorage.setItem("worklog-lang", lang); }, [lang]);
-  useEffect(() => {
-    localStorage.setItem("worklog-theme", theme);
-    document.cookie = `worklog-theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
 
   const now = new Date();
   const actual = useMemo(() => shifts.filter(isWorkedShift), [shifts]);
