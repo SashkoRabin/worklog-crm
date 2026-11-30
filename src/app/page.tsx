@@ -48,6 +48,7 @@ import { MobileNav } from "@/components/mobile-nav";
 import { MetricCard } from "@/components/ui/metric-card";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageState } from "@/components/ui/page-state";
+import { useWorklogPreferences } from "@/hooks/use-worklog-preferences";
 
 const connecteamText = {
   en: { title: "Connecteam", intro: "Paste your personal Calendar Sync link. Planned shifts never affect earnings until you add actual hours.", link: "Personal calendar link", connect: "Connect & sync", sync: "Sync now", syncing: "Syncing…", disconnect: "Disconnect", connected: "Connected", planned: "Planned" },
@@ -134,11 +135,8 @@ function LangPicker({
   );
 }
 export default function Home() {
-  const [lang, setLang] = useState<Lang>("en"),
-    [theme, setTheme] = useState<"light" | "dark">(
-      () => readThemeCookie() || "light",
-    ),
-    [user, setUser] = useState<{ id: string; email?: string } | null>(null),
+  const { lang, setLang, theme, setTheme } = useWorklogPreferences(readThemeCookie() || "light");
+  const [user, setUser] = useState<{ id: string; email?: string } | null>(null),
     [shifts, setShifts] = useState<Shift[]>(demo),
     [dataState, setDataState] = useState<"loading" | "ready" | "error">("loading"),
     [dataError, setDataError] = useState(""),
@@ -155,13 +153,7 @@ export default function Home() {
   const t = copy[lang];
   useEffect(() => {
     let active = true;
-    const savedLang = localStorage.getItem("worklog-lang") as Lang | null,
-      savedTheme = (readThemeCookie() ||
-        localStorage.getItem("worklog-theme")) as "light" | "dark" | null,
-      client = supabase;
-    if (savedLang) setLang(savedLang);
-    if (savedTheme) setTheme(savedTheme);
-    document.documentElement.dataset.theme = savedTheme || "light";
+    const client = supabase;
 
     const load = async () => {
       setDataState("loading");
@@ -210,14 +202,6 @@ export default function Home() {
     void load();
     return () => { active = false; };
   }, [reloadKey]);
-  useEffect(() => {
-    localStorage.setItem("worklog-lang", lang);
-  }, [lang]);
-  useEffect(() => {
-    localStorage.setItem("worklog-theme", theme);
-    document.cookie = `worklog-theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;
-    document.documentElement.dataset.theme = theme;
-  }, [theme]);
   const own = useMemo(
       () =>
         shifts.filter((shift) => isSameMonth(parseISO(shift.work_date), month)),
