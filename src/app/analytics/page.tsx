@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { format, isSameMonth, parseISO, startOfMonth, subMonths } from "date-fns";
 import {
-  Activity, ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays,
+  Activity, ArrowDownRight, ArrowUpRight, BarChart3, Award, CalendarDays,
   Clock3, Globe2, MapPin, Moon, RefreshCw, Settings2, Sun,
   TrendingUp, WalletCards, BriefcaseBusiness, ChevronDown, Target, UserRound,
 } from "lucide-react";
@@ -229,7 +229,7 @@ export default function Analytics() {
     <main className={`app-shell ${theme === "dark" ? "theme-dark" : ""}`}>
       <aside className="sidebar">
         <div className="brand"><Image className="brand-logo" src="/yk-logo.png" alt="YK" width={36} height={36} priority/><span className="brand-name">YK WorkLog</span></div>
-        <nav><Link href="/"><CalendarDays/>{t.calendar}</Link><a className="active" aria-current="page"><BarChart3/>{t.analytics}</a><Link href="/profile"><UserRound/>{a.profile}</Link></nav>
+        <nav><Link href="/"><CalendarDays/>{t.calendar}</Link><a className="active" aria-current="page"><BarChart3/>{t.analytics}</a><Link href="/achievements"><Award/>{t.achievements}</Link><Link href="/profile"><UserRound/>{a.profile}</Link></nav>
         <div className="sidebar-bottom"><Picker lang={lang} setLang={setLang}/><button onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon/> : <Sun/>}{theme === "light" ? t.dark : t.light}</button><Link href="/profile"><Settings2/>{t.settings}</Link></div>
       </aside>
 
@@ -305,7 +305,7 @@ export default function Analytics() {
         </>}
       </section>
 
-      <MobileNav active="analytics" calendar={t.calendar} analytics={t.analytics} profile={a.profile} settings={t.settings} onSettings={() => setMobileMenu(true)}/>
+      <MobileNav active="analytics" calendar={t.calendar} analytics={t.analytics} achievements={t.achievements} profile={a.profile} settings={t.settings} onSettings={() => setMobileMenu(true)}/>
       {mobileMenu && <div className="overlay mobile-sheet-overlay" onMouseDown={() => setMobileMenu(false)}><section className="mobile-sheet" role="dialog" aria-modal="true" aria-label={t.settings} onMouseDown={(event) => event.stopPropagation()}><span className="sheet-handle"/><div className="mobile-sheet-head"><h2>{t.settings}</h2><button type="button" className="close" onClick={() => setMobileMenu(false)} aria-label={a.close}>×</button></div><div className="mobile-setting-row"><span>{a.theme}</span><button type="button" className="setting-action" onClick={() => setTheme(theme === "light" ? "dark" : "light")}>{theme === "light" ? <Moon/> : <Sun/>}{theme === "light" ? t.dark : t.light}</button></div><div className="mobile-setting-row"><span>{a.language}</span><Picker lang={lang} setLang={setLang}/></div></section></div>}
     </main>
   );
