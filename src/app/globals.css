@@ -3598,3 +3598,53 @@ h2 {
   .theme-dark .calendar-card .day { min-height: 44px; padding: 3px 1px; gap: 2px; }
   .theme-dark .calendar-card .day b { width: 18px; height: 18px; font-size: 10px; }
 }
+
+
+/* Monthly trend lines and note markers in the selected-day shift list. */
+.theme-dark .metric { padding-bottom: 48px; }
+.theme-dark .metric-sparkline {
+  position: absolute;
+  right: 13px;
+  bottom: 11px;
+  width: 104px;
+  height: 34px;
+  color: #a77bff;
+  opacity: .92;
+  overflow: visible;
+  filter: drop-shadow(0 0 5px rgba(153, 111, 255, .28));
+  pointer-events: none;
+}
+.theme-dark .metric small,
+.theme-dark .metric .metric-potential {
+  max-width: calc(100% - 24px);
+}
+.theme-dark .metric small { position: relative; z-index: 1; }
+.theme-dark .day-shift-option {
+  justify-content: flex-start;
+  gap: 10px;
+}
+.theme-dark .day-shift-option .day-shift-option-copy {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 2px;
+}
+.theme-dark .day-shift-option .shift-note-indicator {
+  display: block;
+  flex: 0 0 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f0a94b;
+  box-shadow: 0 0 0 3px rgba(240, 169, 75, .12);
+}
+.theme-dark .day-shift-option strong { margin-left: auto; }
+@media (max-width: 720px) {
+  .theme-dark .metric { padding-bottom: 39px; }
+  .theme-dark .metric-sparkline {
+    right: 9px;
+    bottom: 8px;
+    width: 74px;
+    height: 26px;
+  }
+}
