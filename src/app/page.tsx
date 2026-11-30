@@ -163,6 +163,8 @@ function Metric({
   caption,
   potential,
   trend,
+  storeStats,
+  countLabel,
 }: {
   icon: React.ReactNode;
   label: string;
@@ -170,21 +172,38 @@ function Metric({
   caption: string;
   potential?: { label: string; value: string };
   trend?: number[];
+  storeStats?: { name: string; count: number }[];
+  countLabel?: string;
 }) {
   return (
-    <article className="metric card">
+    <article className={`metric card ${storeStats ? "has-store-stats" : ""}`}>
       <div className="metric-heading">
         <span className="metric-icon" aria-hidden="true">{icon}</span>
         <p>{label}</p>
       </div>
-      <h2>{value}</h2>
-      {potential && (
-        <p className="metric-potential">
-          <span>{potential.label}</span> {potential.value}
-        </p>
+      {storeStats ? (
+        <div className="metric-store-list">
+          {storeStats.slice(0, 3).map((store, index) => (
+            <div className={`metric-store-row ${index === 0 ? "primary-store" : ""}`} key={store.name}>
+              <span className="metric-store-rank">{index + 1}</span>
+              <span className="metric-store-name" title={store.name}>{store.name}</span>
+              <strong>{store.count} <small>{countLabel}</small></strong>
+            </div>
+          ))}
+          {storeStats.length === 0 && <p className="metric-store-empty">{caption}</p>}
+        </div>
+      ) : (
+        <>
+          <h2>{value}</h2>
+          {potential && (
+            <p className="metric-potential">
+              <span>{potential.label}</span> {potential.value}
+            </p>
+          )}
+          <small>{caption}</small>
+          {trend && trend.length > 0 && <Sparkline values={trend} />}
+        </>
       )}
-      <small>{caption}</small>
-      {trend && trend.length > 0 && <Sparkline values={trend} />}
     </article>
   );
 }
@@ -294,11 +313,13 @@ export default function Home() {
       actualOwn.reduce<Record<string, number>>(
         (all, shift) => ({
           ...all,
-          [shift.store]: (all[shift.store] || 0) + shift.hours,
+          [shift.store]: (all[shift.store] || 0) + 1,
         }),
         {},
       ),
-    ).sort((a, b) => b[1] - a[1]);
+    )
+      .map(([store, count]) => ({ name: store, count }))
+      .sort((a, b) => b.count - a.count);
   const daysInMonth = endOfMonth(month).getDate();
   const dailyEarned = Array.from({ length: daysInMonth }, (_, index) =>
     actualOwn
@@ -310,12 +331,6 @@ export default function Home() {
       .filter((shift) => Number(shift.work_date.slice(8, 10)) === index + 1)
       .reduce((sum, shift) => sum + shift.hours, 0),
   );
-  const mainStoreName = byStore[0]?.[0] ?? "";
-  const dailyMainStoreHours = Array.from({ length: daysInMonth }, (_, index) =>
-    actualOwn
-      .filter((shift) => shift.store === mainStoreName && Number(shift.work_date.slice(8, 10)) === index + 1)
-      .reduce((sum, shift) => sum + shift.hours, 0),
-  );
   // Group the complete calendar month into five readable 7-day trend points.
   // The final bucket contains only the remaining days of this month.
   const toWeeklyTrend = (dailyValues: number[]) =>
@@ -324,7 +339,6 @@ export default function Home() {
     );
   const earnedTrend = toWeeklyTrend(dailyEarned);
   const workedTrend = toWeeklyTrend(dailyWorkedHours);
-  const mainStoreTrend = toWeeklyTrend(dailyMainStoreHours);
   const calendarStart = addDays(startOfMonth(month), -((getDay(startOfMonth(month)) + 6) % 7));
   const calendarDays = Array.from({ length: 42 }, (_, index) => addDays(calendarStart, index));
   const upcomingShifts = useMemo(() => {
@@ -642,13 +656,13 @@ export default function Home() {
           <Metric
             icon={<MapPin />}
             label={t.mainStore}
-            value={byStore[0] ? getStoreDisplayName(byStore[0][0], lang) : "—"}
-            caption={
-              byStore[0]
-                ? `${Math.round((byStore[0][1] / Math.max(hours, 1)) * 100)}%`
-                : t.empty
-            }
-            trend={mainStoreTrend}
+            value=""
+            caption={t.empty}
+            storeStats={byStore.map((store) => ({
+              name: getStoreDisplayName(store.name, lang),
+              count: store.count,
+            }))}
+            countLabel={t.shifts}
           />
         </div>}
         <div className={`calendar-editor-layout ${isShiftEditorOpen ? "is-editing" : ""}`}>
