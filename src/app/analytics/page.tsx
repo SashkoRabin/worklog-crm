@@ -175,7 +175,7 @@ export default function Analytics() {
         setGoalValue(Number(profileResult.data?.monthly_goal_value) || 0);
         setHourlyRate(Math.max(0, Number(profileResult.data?.hourly_rate) || 150));
         setDataState("ready");
-        void syncConnecteamIfConnected()
+        void syncConnecteamIfConnected(user.id)
           .then((result) => result.synced ? loadUserShifts(user.id) : null)
           .then((fresh) => { if (active && fresh) setShifts(fresh); })
           .catch((error) => console.error("Analytics background refresh failed", error));
