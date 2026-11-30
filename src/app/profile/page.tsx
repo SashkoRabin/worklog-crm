@@ -298,6 +298,7 @@ export default function ProfilePage() {
         eyebrow={t.eyebrow}
         title={t.title}
         description={t.description}
+        descriptionClassName="profile-description"
         action={<Link href="/" className="profile-back"><ArrowLeft size={16}/>{t.calendar}</Link>}
       />
       {loading?<PageState kind="loading" className="profile-state" title={t.load} icon={<LoaderCircle className="spin"/>}/>
