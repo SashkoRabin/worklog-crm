@@ -13,6 +13,7 @@ import { Lang, money } from "@/lib/worklog";
 import { MobileNav } from "@/components/mobile-nav";
 import { PageHeader } from "@/components/ui/page-header";
 import { PageState } from "@/components/ui/page-state";
+import { useWorklogPreferences } from "@/hooks/use-worklog-preferences";
 
 type Theme = "light" | "dark";
 type GoalType = "income" | "hours" | "";
@@ -111,11 +112,6 @@ export default function ProfilePage() {
   const t=text[lang];
 
   useEffect(()=>{
-    const savedLang=localStorage.getItem("worklog-lang") as Lang|null;
-    const savedTheme=(readTheme()||localStorage.getItem("worklog-theme")) as Theme|null;
-    if(savedLang&&["en","ru","cs"].includes(savedLang))setLang(savedLang);
-    if(savedTheme)setTheme(savedTheme);
-    document.documentElement.dataset.theme=savedTheme||"light";
     let active=true;
     const load=async()=>{
       try{
@@ -168,12 +164,6 @@ export default function ProfilePage() {
     return()=>{active=false;};
   },[userId]);
 
-  useEffect(()=>{localStorage.setItem("worklog-lang",lang);},[lang]);
-  useEffect(()=>{
-    localStorage.setItem("worklog-theme",theme);
-    document.cookie=`worklog-theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax`;
-    document.documentElement.dataset.theme=theme;
-  },[theme]);
 
   const locale = lang === "ru" ? ru : lang === "cs" ? cs : enUS;
   const now = new Date();
