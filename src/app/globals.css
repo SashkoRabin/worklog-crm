@@ -3694,3 +3694,46 @@ h2 {
   .theme-dark .metric .metric-potential,
   .theme-dark .metric small { max-width: 100%; }
 }
+
+
+/* Shared fallback so charts and disabled overflow dates behave in light mode too. */
+.metric { position: relative; }
+.metric-sparkline {
+  position: absolute;
+  top: 50%;
+  right: 15px;
+  width: 106px;
+  height: 36px;
+  color: #8969df;
+  transform: translateY(-12%);
+  pointer-events: none;
+}
+.metric h2,
+.metric .metric-potential,
+.metric small { max-width: calc(100% - 112px); }
+.calendar-card .day.outside-month:disabled {
+  opacity: .18;
+  cursor: default;
+  pointer-events: none;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.calendar-card .day.outside-month:disabled b { color: #8d8798; }
+.calendar-card .day.outside-month:disabled .day-events,
+.calendar-card .day.outside-month:disabled .off-label { display: none; }
+@media (max-width: 720px) {
+  .metric { padding-bottom: 39px; }
+  .metric-sparkline {
+    top: auto;
+    right: 9px;
+    bottom: 8px;
+    width: 68px;
+    height: 24px;
+    transform: none;
+  }
+  .metric h2,
+  .metric .metric-potential,
+  .metric small { max-width: 100%; }
+}
