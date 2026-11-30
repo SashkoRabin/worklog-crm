@@ -11,6 +11,8 @@ import { ArrowLeft, Moon, Sun, UserRound, Target, Globe2, Save, LoaderCircle, Ca
 import { supabase } from "@/lib/supabase";
 import { Lang, money } from "@/lib/worklog";
 import { MobileNav } from "@/components/mobile-nav";
+import { PageHeader } from "@/components/ui/page-header";
+import { PageState } from "@/components/ui/page-state";
 
 type Theme = "light" | "dark";
 type GoalType = "income" | "hours" | "";
@@ -291,9 +293,15 @@ export default function ProfilePage() {
       </div>
     </aside>
     <section className="content profile-page">
-      <header className="profile-header"><div><p className="eyebrow">{t.eyebrow}</p><h1>{t.title}</h1><p className="profile-description">{t.description}</p></div><Link href="/" className="profile-back"><ArrowLeft size={16}/>{t.calendar}</Link></header>
-      {loading?<section className="card profile-state"><LoaderCircle className="spin"/>{t.load}</section>
-      :!userId?<section className="card profile-state"><p>{t.login}</p><Link className="primary" href="/login">{t.signIn}</Link></section>
+      <PageHeader
+        className="profile-header"
+        eyebrow={t.eyebrow}
+        title={t.title}
+        description={t.description}
+        action={<Link href="/" className="profile-back"><ArrowLeft size={16}/>{t.calendar}</Link>}
+      />
+      {loading?<PageState kind="loading" className="profile-state" title={t.load} icon={<LoaderCircle className="spin"/>}/>
+      :!userId?<PageState kind="empty" className="profile-state" title={t.login} action={<Link className="primary" href="/login">{t.signIn}</Link>}/>
       :<div className="profile-layout">
         <section className="salary-overview">
           <div className="salary-overview-head">
