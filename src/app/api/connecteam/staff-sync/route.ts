@@ -10,10 +10,15 @@ const USERS_OBJECT_ID = "13957586";
 const BASE_URL = "https://app.connecteam.com";
 
 type ConnecteamShift = {
-  id: string;
+  id?: string | number;
+  shiftId?: string | number;
   title?: string;
-  startTime: number;
-  endTime: number;
+  name?: string;
+  location?: string;
+  startTime?: number | string;
+  endTime?: number | string;
+  startEpoch?: number | string;
+  endEpoch?: number | string;
   timezone?: string;
   assignedUserIds?: unknown;
   assignedUsers?: unknown;
@@ -82,8 +87,9 @@ async function requestConnecteam<T>(path: string, method: "GET" | "POST", body?:
   try { parsed = JSON.parse(text); } catch { throw new Error("Connecteam returned a non-JSON response."); }
   const result = parsed as ApiResult<T>;
   if (result.code && result.code !== 200) throw new Error(result.message || `Connecteam API error ${result.code}`);
-  if (!result.data) throw new Error("Connecteam response did not contain data.");
-  return result.data as T;
+  if (result.data !== undefined && result.data !== null) return result.data as T;
+  if (parsed && typeof parsed === "object") return parsed as T;
+  throw new Error("Connecteam response did not contain data.");
 }
 function addDays(date: string, days: number) {
   const [year, month, day] = date.split("-").map(Number);
@@ -216,19 +222,24 @@ export async function GET(request: Request) {
       if (error) throw error;
     }
 
-    const shiftRows = shifts.filter((shift) =>
-      shift.id && Number.isFinite(shift.startTime) && Number.isFinite(shift.endTime) && shift.endTime > shift.startTime && shift.title,
-    ).map((shift) => ({
-      connecteam_shift_id: String(shift.id),
-      work_date: localDate(shift.startTime),
-      location: repairMojibake(shift.title!.trim()),
-      start_time: localTime(shift.startTime, shift.timezone),
-      end_time: localTime(shift.endTime, shift.timezone),
-      start_epoch: shift.startTime,
-      end_epoch: shift.endTime,
-      user_ids: extractAssignedUserIds(shift),
-      synced_at: syncedAt,
-    }));
+    const shiftRows = shifts.flatMap((shift) => {
+      const id = shift.id ?? shift.shiftId;
+      const start = Number(shift.startTime ?? shift.startEpoch);
+      const end = Number(shift.endTime ?? shift.endEpoch);
+      const title = (shift.title || shift.name || shift.location || "").trim();
+      if (id == null || !Number.isFinite(start) || !Number.isFinite(end) || end <= start || !title) return [];
+      return [{
+        connecteam_shift_id: String(id),
+        work_date: localDate(start),
+        location: repairMojibake(title),
+        start_time: localTime(start, shift.timezone),
+        end_time: localTime(end, shift.timezone),
+        start_epoch: start,
+        end_epoch: end,
+        user_ids: extractAssignedUserIds(shift),
+        synced_at: syncedAt,
+      }];
+    });
 
     if (!shiftRows.length) {
       throw new Error(`Connecteam returned ${shifts.length} raw shifts, but none had valid IDs, titles, and time ranges. Existing database snapshot was preserved.`);
