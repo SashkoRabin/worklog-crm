@@ -141,7 +141,7 @@ export async function syncStaffSchedule(chat: number) {
       `Сотрудников: <b>${result.users ?? 0}</b>`,
       `Смен с назначениями: <b>${result.shiftsWithAssignments ?? 0}</b>`,
       result.shifts > 0 && !result.shiftsWithAssignments ? "⚠️ Смены получены, но назначения не распознаны. Проверь формат назначений в Connecteam." : "",
-    ].filter(Boolean).join("\\n"),
+    ].filter(Boolean).join("\n"),
     parse_mode: "HTML",
   });
 }
