@@ -15,7 +15,11 @@ type ConnecteamShift = {
   startTime: number;
   endTime: number;
   timezone?: string;
-  assignedUserIds?: Array<string | number>;
+  assignedUserIds?: unknown;
+  assignedUsers?: unknown;
+  userIds?: unknown;
+  users?: unknown;
+  userId?: string | number;
 };
 type ConnecteamUser = {
   userid: string | number;
@@ -105,9 +109,48 @@ function extractShifts(payload: unknown): ConnecteamShift[] {
   if (Array.isArray(payload)) return payload as ConnecteamShift[];
   if (!payload || typeof payload !== "object") return [];
   const value = payload as Record<string, unknown>;
-  if (Array.isArray(value.shifts)) return value.shifts as ConnecteamShift[];
-  if (value.data && typeof value.data === "object" && Array.isArray((value.data as Record<string, unknown>).shifts)) return (value.data as { shifts: ConnecteamShift[] }).shifts;
+  for (const key of ["shifts", "items", "results", "rows"]) {
+    if (Array.isArray(value[key])) return value[key] as ConnecteamShift[];
+  }
+  for (const key of ["data", "result", "payload"]) {
+    const nested = value[key];
+    if (nested && typeof nested === "object") {
+      const result = extractShifts(nested);
+      if (result.length) return result;
+    }
+  }
   return [];
+}
+
+function extractAssignedUserIds(shift: ConnecteamShift): string[] {
+  const values = [shift.assignedUserIds, shift.assignedUsers, shift.userIds, shift.users, shift.userId];
+  const ids = new Set<string>();
+  const visit = (value: unknown): void => {
+    if (value == null) return;
+    if (typeof value === "string" || typeof value === "number") {
+      const id = String(value).trim();
+      if (id) ids.add(id);
+      return;
+    }
+    if (Array.isArray(value)) {
+      value.forEach(visit);
+      return;
+    }
+    if (typeof value === "object") {
+      const record = value as Record<string, unknown>;
+      const id = record.userId ?? record.userid ?? record.userID ?? record.id ?? record.value;
+      if (id != null && (typeof id === "string" || typeof id === "number")) {
+        const normalized = String(id).trim();
+        if (normalized) ids.add(normalized);
+      } else {
+        for (const key of ["user", "users", "assignee", "assignees", "assignedUser", "assignedUsers"]) {
+          if (record[key] != null) visit(record[key]);
+        }
+      }
+    }
+  };
+  values.forEach(visit);
+  return [...ids];
 }
 
 export async function GET(request: Request) {
@@ -122,7 +165,7 @@ export async function GET(request: Request) {
   try {
     credentials();
     const requestedMonth = new URL(request.url).searchParams.get("month") || localDate(Date.now() / 1000).slice(0, 7);
-    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)) {
       return NextResponse.json({ error: "Invalid month. Expected YYYY-MM." }, { status: 400 });
     }
     const [year, month] = requestedMonth.split("-").map(Number);
@@ -183,9 +226,13 @@ export async function GET(request: Request) {
       end_time: localTime(shift.endTime, shift.timezone),
       start_epoch: shift.startTime,
       end_epoch: shift.endTime,
-      user_ids: (shift.assignedUserIds || []).map(String),
+      user_ids: extractAssignedUserIds(shift),
       synced_at: syncedAt,
     }));
+
+    if (!shiftRows.length) {
+      throw new Error(`Connecteam returned ${shifts.length} raw shifts, but none had valid IDs, titles, and time ranges. Existing database snapshot was preserved.`);
+    }
 
     // Replace only the fetched time window after successful upstream reads.
     const { error: deleteError } = await db.from("connecteam_staff_shifts")
