@@ -4,7 +4,7 @@ import { createAdminClient, telegramApi } from "@/lib/telegram-server";
 import { ADMIN_TELEGRAM_ID, ADMIN_USERNAME, copy, getLanguage, type Lang, type Update } from "./config";
 import { escapeHtml } from "./utils";
 import { menuKeyboard, sendMenu } from "./menu";
-import { showStaffHome, showStaffScheduleHome, showStaffLocations, showStaffDates, showStaffForDate, showStaffAllDates, showStaffAllForDate, showStaffEmployees, showStaffEmployeeWeek } from "./features/staff";
+import { showStaffHome, showStaffScheduleHome, showStaffLocations, showStaffDates, showStaffForDate, showStaffAllDates, showStaffAllForDate, showStaffEmployees, showStaffEmployeeWeek, syncStaffSchedule } from "./features/staff";
 import { showSchedule, showMonthShifts, showEarnings, showGuide, showScheduleMenu, showUpcomingShifts, toggleReminders } from "./features/dashboard";
 import { showStaffLeaderboard } from "./features/staff-leaderboard";
 import { reconcileCurrentMonth } from "./features/shift-reconciliation";
@@ -245,6 +245,18 @@ export async function handleTelegramWebhook(request: Request) {
         else if (parts[1] === "all" && parts[2] === "date") await showStaffAllForDate(chat, parts[3], q.message?.message_id);
         else if (parts[1] === "back" && parts[2] === "loc") await showStaffLocations(chat, q.message?.message_id);
         else if (parts[1] === "back" && parts[2] === "dates") await showStaffDates(chat, Number(parts[3]), q.message?.message_id);
+        else if (parts[1] === "sync") {
+          await telegramApi("sendMessage", { chat_id: chat, text: "🔄 Обновляю расписание из Connecteam…" });
+          try {
+            await syncStaffSchedule(chat);
+          } catch (syncError) {
+            console.error("Telegram Connecteam staff sync failed", syncError);
+            await telegramApi("sendMessage", {
+              chat_id: chat,
+              text: `⚠️ Не удалось синхронизировать расписание: ${syncError instanceof Error ? syncError.message : "неизвестная ошибка"}`,
+            });
+          }
+        }
         else if (parts[1] === "leaderboard") await showStaffLeaderboard(chat, q.message?.message_id);
         else if (parts[1] === "waiting") {
           try {
