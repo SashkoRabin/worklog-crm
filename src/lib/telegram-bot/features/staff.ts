@@ -309,21 +309,30 @@ export async function showStaffForDate(chat: number, index: number, mode: string
   if (usersError) throw usersError;
   const names = new Map((users || []).map(user => [String(user.connecteam_user_id), `${user.first_name} ${user.last_name}`.trim()]));
   const lines = [`📍 <b>${escapeHtml(location)}</b>`, `📅 ${formatDate(date, "ru")}`, ""];
-  const seen = new Set<string>();
-  for (const shift of shifts) for (const id of shift.user_ids || []) {
-    const key = `${id}:${shift.start_time}:${shift.end_time}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const name = names.get(String(id));
-    if (name) lines.push(`👤 <b>${escapeHtml(name)}</b>\n🕒 ${escapeHtml(shift.start_time)} – ${escapeHtml(shift.end_time)}`, "");
-  }
   if (!shifts.length) {
     const availableLocations = [...new Set(allDateShifts.map(shift => shift.location).filter(Boolean))];
-    lines.push("На эту дату смен не найдено.");
-    if (availableLocations.length) lines.push("", "<i>Локации в синхронизации:</i>", ...availableLocations.slice(0, 8).map(value => "• " + escapeHtml(value)));
-    else lines.push("", "<i>В базе нет смен за эту дату. Проверь синхронизацию Connecteam.</i>");
+    lines.push("На выбранной точке смен на эту дату не найдено.");
+    if (availableLocations.length) lines.push("", "<i>Другие локации, для которых смены есть в базе:</i>", ...availableLocations.slice(0, 12).map(value => "• " + escapeHtml(value)));
+    else lines.push("", "<i>В базе вообще нет смен за эту дату. Проверь синхронизацию Connecteam.</i>");
   } else {
-    lines.push(`👥 Всего сотрудников: <b>${ids.length}</b>`);
+    let listedEmployees = 0;
+    for (const shift of shifts) {
+      const assignedIds = [...new Set((shift.user_ids || []).map(String))];
+      const assignedNames = assignedIds.map(id => names.get(id)).filter((name): name is string => Boolean(name));
+      lines.push(`🕒 <b>${escapeHtml(shift.start_time)} – ${escapeHtml(shift.end_time)}</b>`);
+      if (assignedNames.length) {
+        for (const name of assignedNames) {
+          listedEmployees++;
+          lines.push(`   👤 ${escapeHtml(name)}`);
+        }
+      } else if (assignedIds.length) {
+        lines.push(`   ⚠️ Назначено ID: ${assignedIds.map(escapeHtml).join(", ")}, но эти ID отсутствуют в справочнике сотрудников`);
+      } else {
+        lines.push("   👥 Сотрудники не назначены в сохранённых данных");
+      }
+      lines.push("");
+    }
+    lines.push(`📊 Смен на точке: <b>${shifts.length}</b>`, `👥 Найдено сотрудников: <b>${listedEmployees}</b>`);
   }
   const keyboard = [[{ text: "🔄 Другая дата", callback_data: `staff:back:dates:${index}` }], staffNav(index, "loc")];
   await renderStaffChunks(chat, messageId, lines, keyboard);
