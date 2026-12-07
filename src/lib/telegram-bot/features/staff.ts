@@ -17,7 +17,6 @@ export async function localizeStaff(chat: number, value: string): Promise<string
     "График сотрудника": ["Employee schedule", "Rozvrh zaměstnance"],
     "Ждут смену": ["Waiting for shifts", "Čekají na směnu"],
     "В главное меню": ["Main menu", "Hlavní nabídka"],
-    "🔄 Обновить данные из Connecteam": ["🔄 Refresh Connecteam data", "🔄 Aktualizovat data z Connecteam"],
     "Предстоящие смены": ["Upcoming shifts", "Nadcházející směny"],
     "Список смен · за месяц": ["Shift list · this month", "Seznam směn · tento měsíc"],
     "Расписание · на неделю": ["Schedule · this week", "Rozvrh · tento týden"],
@@ -119,38 +118,10 @@ async function renderStaffChunks(chat: number, messageId: number | undefined, li
   }
 }
 
-export async function syncStaffSchedule(chat: number) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret) throw new Error("Не настроен CRON_SECRET. Обнови данные через админ-панель WorkLog.");
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://worklog-crm.vercel.app";
-  const response = await fetch(`${baseUrl.replace(/\/$/, "")}/api/connecteam/staff-sync?month=${staffToday().slice(0, 7)}`, {
-    method: "GET",
-    headers: { Authorization: `Bearer ${secret}`, Accept: "application/json" },
-    cache: "no-store",
-    signal: AbortSignal.timeout(55_000),
-  });
-  const result = await response.json().catch(() => ({})) as { error?: string; shifts?: number; users?: number; shiftsWithAssignments?: number };
-  if (!response.ok || !result || typeof result.shifts !== "number") {
-    throw new Error(result.error || `Не удалось обновить Connecteam (HTTP ${response.status}).`);
-  }
-  await telegramApi("sendMessage", {
-    chat_id: chat,
-    text: [
-      "✅ <b>Синхронизация Connecteam завершена</b>",
-      `Смен загружено: <b>${result.shifts}</b>`,
-      `Сотрудников: <b>${result.users ?? 0}</b>`,
-      `Смен с назначениями: <b>${result.shiftsWithAssignments ?? 0}</b>`,
-      result.shifts > 0 && !result.shiftsWithAssignments ? "⚠️ Смены получены, но назначения не распознаны. Проверь формат назначений в Connecteam." : "",
-    ].filter(Boolean).join("\n"),
-    parse_mode: "HTML",
-  });
-}
-
 export async function showStaffHome(chat: number, messageId?: number) {
   await renderStaff(chat, messageId, "👥 <b>УПРАВЛЕНИЕ ПЕРСОНАЛОМ</b>\n<i>Сотрудники и рабочие смены</i>\n\nВыбери раздел:", [
     [{ text: "📅 Расписание", callback_data: "staff:schedule" }],
     [{ text: "🏆 Топ сотрудников", callback_data: "staff:leaderboard" }],
-    [{ text: "🔄 Обновить данные из Connecteam", callback_data: "staff:sync" }],
     [{ text: "🗓 График сотрудника", callback_data: "staff:employees" }],
     [{ text: "⏳ Ждут смену", callback_data: "staff:waiting" }],
     [{ text: "🏠 В главное меню", callback_data: "staff:menu" }],
