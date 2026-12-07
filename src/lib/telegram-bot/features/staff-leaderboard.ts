@@ -19,7 +19,6 @@ export async function showStaffLeaderboard(chatId: number, messageId?: number) {
   const timezone = "Europe/Prague";
   const now = new Date();
   const today = datePartsInZone(now, timezone);
-  const todayString = `${today.year}-${today.month}-${today.day}`;
   const monthStart = `${today.year}-${today.month}-01`;
   const monthEnd = new Date(Date.UTC(Number(today.year), Number(today.month), 0)).toISOString().slice(0, 10);
   const db = createAdminClient();
