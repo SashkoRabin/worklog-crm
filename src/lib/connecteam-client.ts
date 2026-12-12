@@ -113,10 +113,21 @@ export async function loadUserShifts(userId: string, options: { force?: boolean 
       .eq("user_id", userId)
       .order("work_date", { ascending: false });
     if (error) throw error;
-    const normalized = ((rows as Shift[]) || []).map((shift) => ({
-      ...shift,
-      store: normalizeStoreName(shift.store),
-    }));
+    const { data: rateRows, error: rateError } = await supabase
+      .from("hourly_rate_history")
+      .select("hourly_rate,effective_from")
+      .eq("user_id", userId)
+      .order("effective_from", { ascending: true });
+    if (rateError && rateError.code !== "42P01" && rateError.code !== "PGRST205") throw rateError;
+    const rates = (rateRows || []) as { hourly_rate: number; effective_from: string }[];
+    const normalized = ((rows as Shift[]) || []).map((shift) => {
+      const effectiveRate = rates.filter((item) => item.effective_from <= shift.work_date).at(-1)?.hourly_rate;
+      return {
+        ...shift,
+        hourly_rate: effectiveRate ?? shift.hourly_rate,
+        store: normalizeStoreName(shift.store),
+      };
+    });
     if ((shiftCacheVersions.get(userId) ?? 0) === requestVersion) {
       shiftCache.set(userId, { rows: normalized, expiresAt: Date.now() + SHIFT_CACHE_TTL_MS });
     }
