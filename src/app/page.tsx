@@ -337,9 +337,16 @@ export default function Home() {
       row = {
         work_date: String(values.get("date")),
         store: String(values.get("store")),
-        shift_name: String(values.get("schedule")),
+        shift_name: `${String(values.get("start_time") || "00:00")}–${String(values.get("end_time") || "00:00")}`,
         shift_type: String(values.get("type")) as Shift["shift_type"],
-        hours: Number(values.get("hours")),
+        hours: (() => {
+          const start = String(values.get("start_time") || "");
+          const end = String(values.get("end_time") || "");
+          const toMinutes = (value: string) => { const [h,m] = value.split(":").map(Number); return h * 60 + m; };
+          if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) return Number(values.get("hours"));
+          const duration = (toMinutes(end) - toMinutes(start) + 1440) % 1440;
+          return duration > 0 ? Math.round(duration / 60 * 100) / 100 : Number(values.get("hours"));
+        })(),
         // Editing a shift must not silently replace its historical rate with
         // today's default rate.
         hourly_rate: editing?.hourly_rate ?? rate,
@@ -972,7 +979,9 @@ function ShiftCard({
     ),
     [schedule, setSchedule] = useState(
       editing?.shift_name ?? `${initialStore.shifts[initialShift].start}–${initialStore.shifts[initialShift].end}`,
-    );
+    ),
+    [startTime, setStartTime] = useState(() => editing?.shift_name.match(/(\d{1,2}:\d{2})\s*[–—-]/)?.[1]?.padStart(5, "0") ?? initialStore.shifts[initialShift].start),
+    [endTime, setEndTime] = useState(() => editing?.shift_name.match(/[–—-]\s*(\d{1,2}:\d{2})/)?.[1]?.padStart(5, "0") ?? initialStore.shifts[initialShift].end);
   const store = stores.find((item) => item.id === storeId)!,
     shift = store.shifts[shiftIndex];
   const fromConnecteam = editing?.source === "connecteam";
@@ -990,6 +999,8 @@ function ShiftCard({
     setShiftIndex(0);
     setHours(next.shifts[0].hours);
     setSchedule(`${next.shifts[0].start}–${next.shifts[0].end}`);
+    setStartTime(next.shifts[0].start);
+    setEndTime(next.shifts[0].end);
   };
   const selectShift = (index: number) => {
     setShiftIndex(index);
@@ -1103,7 +1114,11 @@ function ShiftCard({
                 const nextIndex = store.shifts.findIndex(
                   (item) => `${item.start}–${item.end}` === event.target.value,
                 );
-                if (nextIndex >= 0) selectShift(nextIndex);
+                if (nextIndex >= 0) {
+                  selectShift(nextIndex);
+                  setStartTime(store.shifts[nextIndex].start);
+                  setEndTime(store.shifts[nextIndex].end);
+                }
               }}
             >
               {hasCustomSchedule && <option value={schedule}>{schedule}</option>}
@@ -1117,6 +1132,16 @@ function ShiftCard({
               ))}
             </select>
           </label>
+          <div className="form-grid">
+            <label>
+              {lang === "ru" ? "Начало работы" : lang === "cs" ? "Začátek práce" : "Work start"}
+              <input name="start_time" type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} required />
+            </label>
+            <label>
+              {lang === "ru" ? "Окончание работы" : lang === "cs" ? "Konec práce" : "Work end"}
+              <input name="end_time" type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} required />
+            </label>
+          </div>
           <label>
             {t.actual}
             <input
