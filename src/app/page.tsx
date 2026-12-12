@@ -396,6 +396,10 @@ export default function Home() {
         invalidateUserShiftsCache(user.id);
       }
     }
+    if (user) {
+      const refreshed = await loadUserShifts(user.id, { force: true });
+      setShifts(refreshed);
+    }
     setEditing(null);
     setIsShiftEditorOpen(false);
   }
