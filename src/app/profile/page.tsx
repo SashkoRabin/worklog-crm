@@ -252,7 +252,7 @@ export default function ProfilePage() {
     if(historyError){console.error("Hourly rate history save failed",historyError);setRateState("error");setError(t.rateError);return;}
     const {error:saveError}=await supabase.from("profiles").upsert({id:userId,hourly_rate:numericRate,display_name:name.trim()||null},{onConflict:"id"});
     if(saveError){console.error("Hourly rate save failed",saveError);setRateState("error");setError(t.rateError);return;}
-    const refreshed=await loadUserShifts(userId);
+    const refreshed=await loadUserShifts(userId,{force:true});
     setShifts(refreshed);
     setRateState("saved");setNotice(t.saved);window.setTimeout(()=>setRateState("idle"),2200);
   }
