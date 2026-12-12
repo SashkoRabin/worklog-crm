@@ -25,7 +25,7 @@ const text = {
   en: {
     expand:"Expand section",collapse:"Collapse section",connecteam:"Connecteam calendar",connecteamHint:"Import planned shifts automatically from your personal calendar feed.",connecteamConnected:"Calendar connected",connecteamLink:"Personal Calendar Sync link",connecteamConnect:"Connect calendar",connecteamSync:"Sync calendar",connecteamDisconnect:"Disconnect",connecteamStepsTitle:"Where to find your link",connecteamStep1:"Open the Connecteam app and go to Schedule.",connecteamStep2:"Tap Settings in the top-right corner.",connecteamStep3:"Choose Calendar Sync.",connecteamStep4:"Copy the calendar link and paste it here.",connecteamLastSync:"Last synced",connecteamSyncing:"Syncing…",connecteamError:"Could not connect to Connecteam. Check the link and try again.",salary:"My salary",salaryDescription:"Track what you earned, what you received and what is still owed.",earnedSalary:"Earned",receivedSalary:"Received",unpaidSalary:"Still owed",recordPayment:"Record payment",paymentAmount:"Amount received",paymentDate:"Payment date",addPayment:"Add payment",receivedButton:"Received",settleHint:"Mark the outstanding balance as paid and add it to your received total.",noDebt:"Nothing outstanding. Your salary is up to date.",paymentHistory:"Monthly history",paymentLog:"Payment dates",noPaymentsMonth:"No payments recorded for this month.",noHistory:"No salary history yet.",month:"Month",paidOn:"Paid",totalOwed:"Total still owed",paymentSaved:"Payment recorded",paymentSettled:"Outstanding balance marked as received",paymentError:"Could not save payment. Apply the salary payments migration first.",paymentInvalid:"Enter an amount greater than zero.",
     eyebrow:"YOUR ACCOUNT",title:"Profile",description:"Manage your hourly rate and monthly target.",
-    rate:"Hourly rate",rateHint:"Your default rate for new shifts. Existing shifts keep their saved rate.",
+    rate:"Hourly rate",rateHint:"Set the rate and the date it starts. Earlier shifts keep their previous rate.",rateEffectiveFrom:"Effective from",
     saveRate:"Save rate",saving:"Saving…",saved:"Saved",rateError:"Could not save hourly rate. Please try again.",
     goal:"Monthly goal",goalHint:"Set an earnings or work-hours target. You can change or remove it at any time.",
     goalType:"I want to",incomeGoal:"Earn money",hoursGoal:"Work hours",amount:"Target amount",
@@ -41,7 +41,7 @@ const text = {
   ru: {
     expand:"Развернуть раздел",collapse:"Свернуть раздел",connecteam:"Календарь ConnectTeam",connecteamHint:"Автоматически загружай запланированные смены из личной ссылки календаря.",connecteamConnected:"Календарь подключён",connecteamLink:"Личная ссылка Calendar Sync",connecteamConnect:"Подключить календарь",connecteamSync:"Синхронизировать",connecteamDisconnect:"Отключить",connecteamStepsTitle:"Где взять ссылку",connecteamStep1:"Открой приложение ConnectTeam и перейди в раздел «Расписание».",connecteamStep2:"Нажми «Настройки» в правом верхнем углу.",connecteamStep3:"Выбери «Calendar Sync».",connecteamStep4:"Скопируй ссылку календаря и вставь её сюда.",connecteamLastSync:"Последняя синхронизация",connecteamSyncing:"Синхронизация…",connecteamError:"Не удалось подключить ConnectTeam. Проверь ссылку и попробуй ещё раз.",salary:"Моя зарплата",salaryDescription:"Контролируй начисления, полученные деньги и оставшуюся задолженность.",earnedSalary:"Начислено",receivedSalary:"Получено",unpaidSalary:"Не выдано",recordPayment:"Записать выплату",paymentAmount:"Сколько получил",paymentDate:"Дата получки",addPayment:"Добавить выплату",receivedButton:"Получил",settleHint:"Подтверди получение остатка. Сумма добавится к полученным деньгам.",noDebt:"Задолженности нет. Зарплата выплачена полностью.",paymentHistory:"История по месяцам",paymentLog:"Даты выплат",noPaymentsMonth:"В этом месяце выплат пока не было.",noHistory:"Истории выплат пока нет.",month:"Месяц",paidOn:"Получено",totalOwed:"Всего должны",paymentSaved:"Выплата записана",paymentSettled:"Остаток отмечен как полученный",paymentError:"Не удалось сохранить выплату. Сначала примени миграцию зарплат.",paymentInvalid:"Введи сумму больше нуля.",
     eyebrow:"ТВОЙ АККАУНТ",title:"Профиль",description:"Управляй почасовой ставкой и целью на месяц.",
-    rate:"Почасовая ставка",rateHint:"Ставка по умолчанию для новых смен. У существующих смен сохраняется прежняя ставка.",
+    rate:"Почасовая ставка",rateHint:"Укажи ставку и дату начала её действия. Более ранние смены сохранят прежнюю ставку.",rateEffectiveFrom:"Действует с даты",
     saveRate:"Сохранить ставку",saving:"Сохранение…",saved:"Сохранено",rateError:"Не удалось сохранить ставку. Попробуй ещё раз.",
     goal:"Цель на месяц",goalHint:"Укажи желаемый заработок или количество часов. Цель можно изменить или удалить в любой момент.",
     goalType:"Я хочу",incomeGoal:"Заработать",hoursGoal:"Отработать часов",amount:"Целевое значение",
@@ -57,7 +57,7 @@ const text = {
   cs: {
     expand:"Rozbalit sekci",collapse:"Sbalit sekci",connecteam:"Kalendář ConnectTeam",connecteamHint:"Automaticky importujte naplánované směny pomocí osobního odkazu kalendáře.",connecteamConnected:"Kalendář je připojen",connecteamLink:"Osobní odkaz Calendar Sync",connecteamConnect:"Připojit kalendář",connecteamSync:"Synchronizovat",connecteamDisconnect:"Odpojit",connecteamStepsTitle:"Kde najít odkaz",connecteamStep1:"Otevřete aplikaci ConnectTeam a přejděte do sekce Schedule.",connecteamStep2:"Klepněte na Nastavení v pravém horním rohu.",connecteamStep3:"Vyberte Calendar Sync.",connecteamStep4:"Zkopírujte odkaz kalendáře a vložte jej sem.",connecteamLastSync:"Poslední synchronizace",connecteamSyncing:"Synchronizace…",connecteamError:"ConnectTeam se nepodařilo připojit. Zkontrolujte odkaz a zkuste to znovu.",salary:"Moje výplata",salaryDescription:"Sledujte výdělek, přijaté peníze a zbývající dlužnou částku.",earnedSalary:"Vyděláno",receivedSalary:"Vyplaceno",unpaidSalary:"Zbývá vyplatit",recordPayment:"Zaznamenat výplatu",paymentAmount:"Přijatá částka",paymentDate:"Datum výplaty",addPayment:"Přidat výplatu",receivedButton:"Přijato",settleHint:"Potvrďte přijetí zbývající částky a přičtěte ji k vyplaceným penězům.",noDebt:"Žádný nedoplatek. Výplata je kompletní.",paymentHistory:"Měsíční historie",paymentLog:"Data výplat",noPaymentsMonth:"Tento měsíc zatím nebyly zaznamenány žádné výplaty.",noHistory:"Zatím žádná historie výplat.",month:"Měsíc",paidOn:"Vyplaceno",totalOwed:"Celkem dluženo",paymentSaved:"Výplata zaznamenána",paymentSettled:"Zbývající částka byla označena jako vyplacená",paymentError:"Výplatu se nepodařilo uložit. Nejprve použijte migraci výplat.",paymentInvalid:"Zadejte částku větší než nula.",
     eyebrow:"VÁŠ ÚČET",title:"Profil",description:"Spravujte hodinovou sazbu a měsíční cíl.",
-    rate:"Hodinová sazba",rateHint:"Výchozí sazba pro nové směny. Starší směny si zachovají uloženou sazbu.",
+    rate:"Hodinová sazba",rateHint:"Nastavte sazbu a datum její účinnosti. Starší směny si zachovají původní sazbu.",rateEffectiveFrom:"Platí od",
     saveRate:"Uložit sazbu",saving:"Ukládání…",saved:"Uloženo",rateError:"Hodinovou sazbu se nepodařilo uložit. Zkuste to znovu.",
     goal:"Měsíční cíl",goalHint:"Nastavte cílový výdělek nebo počet hodin. Cíl můžete kdykoli změnit nebo odstranit.",
     goalType:"Chci",incomeGoal:"Vydělat",hoursGoal:"Odpracovat hodin",amount:"Cílová hodnota",
@@ -85,6 +85,7 @@ export default function ProfilePage() {
   const [mobileMenu,setMobileMenu]=useState(false);
   const [name,setName]=useState("");
   const [rate,setRate]=useState("150");
+  const [rateEffectiveFrom,setRateEffectiveFrom]=useState(()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");});
   const [goalType,setGoalType]=useState<GoalType>("");
   const [goalValue,setGoalValue]=useState("");
   const [hasGoal,setHasGoal]=useState(false);
@@ -239,8 +240,12 @@ export default function ProfilePage() {
     if(!userId||!supabase)return;
     if(!Number.isFinite(numericRate)||numericRate<0){setError(t.invalid);return;}
     setRateState("saving");setError("");setNotice("");
+    const {error:historyError}=await supabase.from("hourly_rate_history").upsert({user_id:userId,hourly_rate:numericRate,effective_from:rateEffectiveFrom},{onConflict:"user_id,effective_from"});
+    if(historyError){console.error("Hourly rate history save failed",historyError);setRateState("error");setError(t.rateError);return;}
     const {error:saveError}=await supabase.from("profiles").upsert({id:userId,hourly_rate:numericRate,display_name:name.trim()||null},{onConflict:"id"});
     if(saveError){console.error("Hourly rate save failed",saveError);setRateState("error");setError(t.rateError);return;}
+    const refreshed=await loadUserShifts(userId);
+    setShifts(refreshed);
     setRateState("saved");setNotice(t.saved);window.setTimeout(()=>setRateState("idle"),2200);
   }
 
@@ -341,6 +346,7 @@ export default function ProfilePage() {
           <button type="button" className="profile-card-heading section-heading-toggle" aria-expanded={isExpanded("rate")} onClick={()=>toggleSection("rate")}><span className="an-icon"><UserRound/></span><div><h2>{t.rate}</h2><p>{t.rateHint}</p></div><ChevronDown className="section-chevron" size={18}/></button>
           {isExpanded("rate")&&<>
           <label className="profile-field">{t.rate}<div className="profile-input-with-unit"><input type="number" min="0" step="1" value={rate} onChange={e=>{setRate(e.target.value);setRateState("idle");}} required/><span>{t.currency} / h</span></div></label>
+          <label className="profile-field">{t.rateEffectiveFrom}<input type="date" value={rateEffectiveFrom} onChange={e=>{setRateEffectiveFrom(e.target.value);setRateState("idle");}} required/></label>
           <button type="button" className="primary profile-save" onClick={saveRate} disabled={rateState==="saving"}><Save size={16}/>{rateState==="saving"?t.saving:rateState==="saved"?t.saved:t.saveRate}</button>
           </>}
         </section>
