@@ -128,10 +128,24 @@ export async function loadUserShifts(userId: string, options: { force?: boolean 
         store: normalizeStoreName(shift.store),
       };
     });
+    const shiftKey = (shift: Shift) => {
+      const match = shift.shift_name.match(/(\d{1,2}:\d{2})\s*[–—-]\s*(\d{1,2}:\d{2})/);
+      const time = match ? `${match[1].padStart(5, "0")}-${match[2].padStart(5, "0")}` : shift.shift_name.trim().toLocaleLowerCase();
+      return `${shift.work_date}|${shift.store.trim().replace(/\s+/g, " ").toLocaleLowerCase()}|${time}`;
+    };
+    const manualKeys = new Set(normalized.filter((shift) => shift.source === "manual").map(shiftKey));
+    const visibleKeys = new Set<string>();
+    const visible = normalized.filter((shift) => {
+      const key = shiftKey(shift);
+      if (shift.source === "connecteam" && manualKeys.has(key)) return false;
+      if (visibleKeys.has(key)) return false;
+      visibleKeys.add(key);
+      return true;
+    });
     if ((shiftCacheVersions.get(userId) ?? 0) === requestVersion) {
-      shiftCache.set(userId, { rows: normalized, expiresAt: Date.now() + SHIFT_CACHE_TTL_MS });
+      shiftCache.set(userId, { rows: visible, expiresAt: Date.now() + SHIFT_CACHE_TTL_MS });
     }
-    return normalized;
+    return visible;
   })();
 
   shiftRequests.set(userId, request);
