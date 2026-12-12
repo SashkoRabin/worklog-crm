@@ -188,31 +188,31 @@ export async function POST(request: Request) {
     const calendarItems = parseCalendar(ics);
     const forceDate = typeof body.forceDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.forceDate) ? body.forceDate : null;
     if (body.forceDate && !forceDate) throw new Error("Invalid date for Connecteam day sync.");
-    const [{ data: manualShifts, error: manualShiftsError }, dismissed, { data: profile, error: profileError }] =
+    const [dismissed, { data: profile, error: profileError }, { data: rateHistory, error: rateHistoryError }] =
       await Promise.all([
-        context.database.from("shifts").select("work_date").eq("user_id", context.user.id).eq("source", "manual"),
         context.database.from("connecteam_dismissed_shifts").select("external_id").eq("user_id", context.user.id),
         context.database.from("profiles").select("hourly_rate").eq("id", context.user.id).maybeSingle(),
+        context.database.from("hourly_rate_history").select("hourly_rate,effective_from").eq("user_id", context.user.id).order("effective_from", { ascending: true }),
       ]);
-    if (manualShiftsError) throw manualShiftsError;
+    if (rateHistoryError && rateHistoryError.code !== "42P01" && rateHistoryError.code !== "PGRST205") throw rateHistoryError;
     if (dismissed.error && !isMissingRelation(dismissed.error)) throw dismissed.error;
     if (profileError) throw profileError;
-    const manualDates = new Set((manualShifts || []).map((shift) => shift.work_date));
+    const rates = (rateHistory || []) as { hourly_rate: number; effective_from: string }[];
+    const rateForDate = (date: string) => rates.filter((item) => item.effective_from <= date).at(-1)?.hourly_rate ?? Number(profile?.hourly_rate ?? 0);
     const dismissedUids = new Set((dismissed.data || []).map((row) => row.external_id));
     const seen = new Set<string>();
     const items = calendarItems.filter((event) => {
       if (forceDate && dateKey(event.startsAt) !== forceDate) return false;
-      if (!event.uid || seen.has(event.uid) || (!forceDate && dismissedUids.has(event.uid)) || (!forceDate && manualDates.has(dateKey(event.startsAt)))) return false;
+      if (!event.uid || seen.has(event.uid) || (!forceDate && dismissedUids.has(event.uid))) return false;
       seen.add(event.uid);
       return true;
     });
-    const hourlyRate = Number(profile?.hourly_rate ?? 0);
     const deleted = forceDate
-      ? await context.database.from("shifts").delete().eq("user_id", context.user.id).eq("work_date", forceDate)
+      ? await context.database.from("shifts").delete().eq("user_id", context.user.id).eq("work_date", forceDate).eq("source", "connecteam")
       : await context.database.from("shifts").delete().eq("user_id", context.user.id).eq("source", "connecteam");
     if (deleted.error) throw deleted.error;
     if (items.length) {
-      const imported = items.map((event) => shiftFromEvent(context.user.id, event, hourlyRate));
+      const imported = items.map((event) => shiftFromEvent(context.user.id, event, rateForDate(dateKey(event.startsAt))));
       const inserted = await context.database.from("shifts").insert(imported);
       if (inserted.error) throw inserted.error;
     }
