@@ -207,7 +207,7 @@ export default function ProfilePage() {
 
   async function refreshConnecteamShifts(){
     if(!userId)return;
-    const rows=await loadUserShifts(userId);
+    const rows=await loadUserShifts(userId,{force:true});
     setShifts(rows);
   }
 
@@ -240,6 +240,14 @@ export default function ProfilePage() {
     if(!userId||!supabase)return;
     if(!Number.isFinite(numericRate)||numericRate<0){setError(t.invalid);return;}
     setRateState("saving");setError("");setNotice("");
+    const {data:existingRates,error:existingRatesError}=await supabase.from("hourly_rate_history").select("id").eq("user_id",userId).limit(1);
+    if(existingRatesError){console.error("Hourly rate history lookup failed",existingRatesError);setRateState("error");setError(t.rateError);return;}
+    if(!existingRates?.length){
+      const {data:currentProfile,error:currentProfileError}=await supabase.from("profiles").select("hourly_rate").eq("id",userId).maybeSingle();
+      if(currentProfileError){console.error("Current hourly rate lookup failed",currentProfileError);setRateState("error");setError(t.rateError);return;}
+      const {error:baselineError}=await supabase.from("hourly_rate_history").upsert({user_id:userId,hourly_rate:Number(currentProfile?.hourly_rate??150),effective_from:"1900-01-01"},{onConflict:"user_id,effective_from"});
+      if(baselineError){console.error("Hourly rate baseline save failed",baselineError);setRateState("error");setError(t.rateError);return;}
+    }
     const {error:historyError}=await supabase.from("hourly_rate_history").upsert({user_id:userId,hourly_rate:numericRate,effective_from:rateEffectiveFrom},{onConflict:"user_id,effective_from"});
     if(historyError){console.error("Hourly rate history save failed",historyError);setRateState("error");setError(t.rateError);return;}
     const {error:saveError}=await supabase.from("profiles").upsert({id:userId,hourly_rate:numericRate,display_name:name.trim()||null},{onConflict:"id"});
