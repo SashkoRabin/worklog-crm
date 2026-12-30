@@ -346,7 +346,6 @@ async function loadStaffShiftsForDate(db: ReturnType<typeof createAdminClient>, 
   if (!validCalendarDate) {
     throw new Error(`Invalid staff shift date: ${String(date)}`);
   }
-  }
   const { data, error } = await db.from("connecteam_staff_shifts")
     .select("work_date,location,start_time,end_time,user_ids,start_epoch")
     .eq("work_date", date)
