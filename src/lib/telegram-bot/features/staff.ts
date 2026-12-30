@@ -311,7 +311,7 @@ export async function showStaffDates(chat: number, index: number, messageId?: nu
     staffNav(index, "loc"),
   ]);
 }
-async function syncStaffScheduleAutomatically(date: string): Promise<string | null> {
+async function syncStaffScheduleAutomatically(date: string, requestedLocation: string): Promise<string | null> {
   const secret = process.env.CRON_SECRET?.trim();
   const deployment = process.env.VERCEL_URL?.trim();
   const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || (deployment ? `https://${deployment}` : "");
@@ -323,10 +323,17 @@ async function syncStaffScheduleAutomatically(date: string): Promise<string | nu
       cache: "no-store",
       signal: AbortSignal.timeout(55_000),
     });
-    const body = await response.json().catch(() => null) as { error?: string; shifts?: number } | null;
+    const body = await response.json().catch(() => null) as { error?: string; shifts?: number; locations?: string[] } | null;
     if (!response.ok || !body?.shifts) {
       return body?.error || `Автосинхронизация завершилась с HTTP ${response.status}.`;
     }
+    const normalize = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim();
+    const target = normalize(requestedLocation);
+    const locationFound = (body.locations || []).some(value => {
+      const actual = normalize(value);
+      return actual === target || actual.startsWith(target + " ") || actual.includes(" " + target + " ") || actual.endsWith(" " + target);
+    });
+    if (!locationFound) return `Синхронизация прошла (${body.shifts} смен), но точка «${requestedLocation}» не найдена в ответе Connecteam. Локации: ${(body.locations || []).slice(0, 15).join(", ") || "не переданы"}.`;
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : "Не удалось выполнить автоматическую синхронизацию.";
@@ -366,7 +373,7 @@ export async function showStaffForDate(chat: number, index: number, mode: string
   let shifts = allDateShifts.filter(matchesLocation);
   let syncError: string | null = null;
   if (!shifts.length) {
-    syncError = await syncStaffScheduleAutomatically(date);
+    syncError = await syncStaffScheduleAutomatically(date, location);
     if (!syncError) {
       allDateShifts = await loadStaffShiftsForDate(db, date);
       shifts = allDateShifts.filter(matchesLocation);
