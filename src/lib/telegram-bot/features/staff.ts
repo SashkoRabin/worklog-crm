@@ -25,6 +25,10 @@ export async function localizeStaff(chat: number, value: string): Promise<string
     "Все локации": ["All locations", "Všechna místa"],
     "К расписанию": ["Back to schedule", "Zpět na rozvrh"],
     "РАСПИСАНИЕ СОТРУДНИКОВ": ["EMPLOYEE SCHEDULE", "ROZVRH ZAMĚSTNANCŮ"],
+    "Обновление сессии Connecteam": ["Update Connecteam session", "Aktualizovat relaci Connecteam"],
+    "Отправь одним сообщением команду в формате:": ["Send one message using this format:", "Pošli jednu zprávu v tomto formátu:"],
+    "Первая строка после команды — полный Cookie header, вторая — значение x-csrf-token.": ["First line after the command: full Cookie header. Second line: x-csrf-token value.", "První řádek po příkazu: celý Cookie header. Druhý řádek: hodnota x-csrf-token."],
+    "Используй только личный чат с ботом. После обработки сообщение с данными сессии будет удалено. Сессия проверяется и сохраняется в зашифрованном виде.": ["Use a private chat with the bot only. The message containing session data will be deleted after processing. The session is verified and stored encrypted.", "Použij pouze soukromý chat s botem. Zpráva s údaji relace bude po zpracování smazána. Relace se ověří a uloží šifrovaně."],
     "Сначала выбери точку, затем дату": ["Choose a store, then a date", "Nejprve vyber provozovnu a potom datum"],
     "Локация": ["Location", "Místo"],
     "ВСЕ ЛОКАЦИИ": ["ALL LOCATIONS", "VŠECHNA MÍSTA"],
@@ -140,6 +144,12 @@ async function renderStaffChunks(chat: number, messageId: number | undefined, li
   for (let i = 0; i < chunks.length; i++) {
     await renderStaff(chat, i === 0 ? messageId : undefined, chunks[i], i === chunks.length - 1 ? keyboard : []);
   }
+}
+
+export async function showConnecteamSessionPrompt(chat: number, messageId?: number) {
+  await renderStaff(chat, messageId,
+    "🔐 <b>Обновление сессии Connecteam</b>\n\nОтправь одним сообщением команду в формате:\n<code>/connecteam_session\nCOOKIE_HEADER\nCSRF_TOKEN</code>\n\nПервая строка после команды — полный Cookie header, вторая — значение x-csrf-token.\n\nИспользуй только личный чат с ботом. После обработки сообщение с данными сессии будет удалено. Сессия проверяется и сохраняется в зашифрованном виде.",
+    [[{ text: "⬅️ Назад", callback_data: "staff:home" }]]);
 }
 
 export async function showStaffHome(chat: number, messageId?: number) {
