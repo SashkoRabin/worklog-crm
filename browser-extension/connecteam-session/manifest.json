@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "WorkLog Connecteam Session Bridge",
+  "version": "1.0.0",
+  "description": "Securely pairs an authenticated Connecteam browser session with WorkLog.",
+  "permissions": ["storage", "tabs", "webRequest"],
+  "host_permissions": ["https://app.connecteam.com/*", "https://worklog-crm.vercel.app/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Connect Connecteam to WorkLog" }
+}
