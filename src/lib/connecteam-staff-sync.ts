@@ -155,8 +155,8 @@ async function requestConnecteam<T>(path: string, method: "GET" | "POST", body?:
           headers: {
             Accept: "application/json, */*",
             "Content-Type": "application/json",
-            Cookie: session.cookie,
-            "x-csrf-token": session.csrf,
+            Cookie: normalizeHeaderValue(session.cookie),
+            "x-csrf-token": normalizeHeaderValue(session.csrf),
             Referer: `${BASE_URL}/index.html`,
           },
           ...(requestBody === undefined ? {} : { body: JSON.stringify(requestBody) }),
