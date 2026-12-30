@@ -158,6 +158,7 @@ export async function showStaffHome(chat: number, messageId?: number) {
     [{ text: "🏆 Топ сотрудников", callback_data: "staff:leaderboard" }],
     [{ text: "🗓 График сотрудника", callback_data: "staff:employees" }],
     [{ text: "⏳ Ждут смену", callback_data: "staff:waiting" }],
+    [{ text: "🔐 Обновить сессию Connecteam", callback_data: "staff:session" }],
     [{ text: "🏠 В главное меню", callback_data: "staff:menu" }],
   ]);
 }
