@@ -4,10 +4,11 @@ import { createAdminClient, telegramApi } from "@/lib/telegram-server";
 import { ADMIN_TELEGRAM_ID, ADMIN_USERNAME, copy, getLanguage, type Lang, type Update } from "./config";
 import { escapeHtml } from "./utils";
 import { menuKeyboard, sendMenu } from "./menu";
-import { showStaffHome, showStaffScheduleHome, showStaffLocations, showStaffDates, showStaffForDate, showStaffAllDates, showStaffAllForDate, showStaffEmployees, showStaffEmployeeWeek, showStaffScheduleLocations, showStaffScheduleShifts } from "./features/staff";
+import { showStaffHome, showStaffScheduleHome, showStaffLocations, showStaffDates, showStaffForDate, showStaffAllDates, showStaffAllForDate, showStaffEmployees, showStaffEmployeeWeek, showStaffScheduleLocations, showStaffScheduleShifts, showConnecteamSessionPrompt } from "./features/staff";
 import { showSchedule, showMonthShifts, showEarnings, showGuide, showScheduleMenu, showUpcomingShifts, toggleReminders } from "./features/dashboard";
 import { showStaffLeaderboard } from "./features/staff-leaderboard";
 import { reconcileCurrentMonth } from "./features/shift-reconciliation";
+import { saveConnecteamStaffSession, syncConnecteamStaffSchedule } from "@/lib/connecteam-staff-sync";
 import { toggleNeedShifts, answerNeedShiftsInlineQuery, showWaitingShifts, handleNeedShiftsCallback } from "./features/need-shifts";
 
 function matchSecret(received: string | null, expected: string) {
@@ -32,6 +33,34 @@ export async function handleTelegramWebhook(request: Request) {
       const { data: account, error } = await db.from("telegram_accounts").select("language,reminders_enabled,timezone,linked_user_id").eq("telegram_user_id", id).single();
       if (error) throw error;
       const lang = getLanguage(account.language), t = copy[lang];
+      const connecteamSessionCommand = msg.text?.match(/^\/connecteam_session(?:@\w+)?(?:\r?\n([\s\S]*))?$/i);
+      if (connecteamSessionCommand) {
+        if (id !== ADMIN_TELEGRAM_ID) {
+          await telegramApi("sendMessage", { chat_id: chat, text: "Эта команда доступна только администратору." });
+          return NextResponse.json({ ok: true });
+        }
+        try { await telegramApi("deleteMessage", { chat_id: chat, message_id: msg.message_id }); }
+        catch (deleteError) { console.warn("Could not delete Connecteam session message", deleteError); }
+        const values = (connecteamSessionCommand[1] || "").trim().split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+        if (values.length !== 2) {
+          await telegramApi("sendMessage", { chat_id: chat, text: "Неверный формат. Отправь /connecteam_session, затем на следующей строке Cookie header, а на следующей — CSRF token. Данные не должны содержать переносов строк." });
+          return NextResponse.json({ ok: true });
+        }
+        try {
+          await saveConnecteamStaffSession(values[0], values[1]);
+          try {
+            const result = await syncConnecteamStaffSchedule();
+            await telegramApi("sendMessage", { chat_id: chat, text: `✅ Сессия Connecteam проверена и сохранена. Расписание синхронизировано: ${result.users} сотрудников, ${result.shifts} смен.` });
+          } catch (syncError) {
+            console.error("Connecteam session saved but staff sync failed", syncError);
+            await telegramApi("sendMessage", { chat_id: chat, text: "✅ Сессия сохранена и проверена. Но обновить расписание сейчас не удалось. Повтори синхронизацию позже." });
+          }
+        } catch (sessionError) {
+          console.error("Telegram Connecteam session update failed", sessionError);
+          await telegramApi("sendMessage", { chat_id: chat, text: "❌ Не удалось обновить сессию. Проверь Cookie header и CSRF token и попробуй ещё раз." });
+        }
+        return NextResponse.json({ ok: true });
+      }
       if (id === ADMIN_TELEGRAM_ID && /^\/broadcast(?:@\w+)?$/i.test(msg.text?.trim() || "")) {
         await telegramApi("sendMessage", { chat_id: chat, text: "Использование: /broadcast текст сообщения" });
         return NextResponse.json({ ok: true });
@@ -151,6 +180,7 @@ export async function handleTelegramWebhook(request: Request) {
         const messageId = q.message?.message_id;
         try {
           switch (parts[1]) {
+            case "session": await showConnecteamSessionPrompt(chat, messageId); break;
             case "home": await showStaffHome(chat, messageId); break;
             case "schedule": await showStaffScheduleHome(chat, messageId); break;
             case "loc": await showStaffDates(chat, Number(parts[2]), messageId); break;
