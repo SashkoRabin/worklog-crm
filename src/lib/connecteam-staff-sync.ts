@@ -232,7 +232,7 @@ export async function syncConnecteamStaffSchedule(requestedMonthInput?: string):
     credentials();
     const requestedMonth = requestedMonthInput || localDate(Date.now() / 1000).slice(0, 7);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)) {
-      return NextResponse.json({ error: "Invalid month. Expected YYYY-MM." }, { status: 400 });
+      throw new Error("Invalid month. Expected YYYY-MM.");
     }
     const [year, month] = requestedMonth.split("-").map(Number);
     // Sync complete calendar months: previous month (comparison) + selected month.
