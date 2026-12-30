@@ -399,8 +399,7 @@ export async function showStaffForDate(chat: number, index: number, mode: string
     if (availableLocations.length) {
       lines.push("", "<i>Другие локации, для которых смены есть в базе:</i>", ...availableLocations.slice(0, 12).map(value => "• " + escapeHtml(value)));
     } else {
-      const safeSyncError = typeof syncError === "string" ? syncError : syncError == null ? "" : JSON.stringify(syncError);
-      lines.push("", "<i>В базе нет смен за эту дату после автоматической проверки.</i>", safeSyncError ? `<i>Причина: ${escapeHtml(safeSyncError.slice(0, 500))}</i>` : "<i>Connecteam API и база не вернули смены. Проверь настройки сессии и синхронизации.</i>");
+      lines.push("", "<i>Не удалось получить актуальное расписание. Администратор проверит подключение.</i>");
     }
   } else {
     let listedEmployees = 0;
@@ -422,7 +421,11 @@ export async function showStaffForDate(chat: number, index: number, mode: string
     }
     lines.push(`📊 Смен на точке: <b>${shifts.length}</b>`, `👥 Найдено сотрудников: <b>${listedEmployees}</b>`);
   }
-  const keyboard = [[{ text: "🔄 Другая дата", callback_data: `staff:back:dates:${index}` }], staffNav(index, "loc")];
+  const keyboard = [
+    ...(!shifts.length && syncError ? [[{ text: "🔐 Обновить сессию Connecteam", callback_data: "staff:session" }]] : []),
+    [{ text: "🔄 Другая дата", callback_data: `staff:back:dates:${index}` }],
+    staffNav(index, "loc"),
+  ];
   await renderStaffChunks(chat, messageId, lines, keyboard);
 }
 
