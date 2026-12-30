@@ -67,32 +67,47 @@ function credentials() {
 }
 async function requestConnecteam<T>(path: string, method: "GET" | "POST", body?: unknown): Promise<T> {
   const { cookie, csrf } = credentials();
-  const response = await fetch(`${BASE_URL}${path}`, {
-    method,
-    headers: {
-      Accept: "application/json, */*",
-      "Content-Type": "application/json",
-      Cookie: cookie,
-      "x-csrf-token": csrf,
-      Referer: `${BASE_URL}/index.html`,
-    },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    cache: "no-store",
-    redirect: "manual",
-    signal: AbortSignal.timeout(25_000),
-  });
-  const text = await response.text();
-  if (response.status === 401 || response.status === 403 || response.status === 302) {
-    throw new Error("Connecteam session expired or was rejected. Refresh CONNECTEAM_COOKIE and CONNECTEAM_CSRF_TOKEN.");
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const response = await fetch(`${BASE_URL}${path}`, {
+        method,
+        headers: {
+          Accept: "application/json, */*",
+          "Content-Type": "application/json",
+          Cookie: cookie,
+          "x-csrf-token": csrf,
+          Referer: `${BASE_URL}/index.html`,
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        cache: "no-store",
+        redirect: "manual",
+        signal: AbortSignal.timeout(15_000),
+      });
+      const text = await response.text();
+      if (response.status === 401 || response.status === 403 || response.status === 302) {
+        throw new Error("Connecteam session expired or was rejected. Refresh CONNECTEAM_COOKIE and CONNECTEAM_CSRF_TOKEN.");
+      }
+      if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+        await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+        continue;
+      }
+      if (!response.ok) throw new Error(`Connecteam returned HTTP ${response.status}: ${text.slice(0, 300)}`);
+      let parsed: unknown;
+      try { parsed = JSON.parse(text); } catch { throw new Error(`Connecteam returned non-JSON data (HTTP ${response.status}, content-type ${response.headers.get("content-type") || "unknown"}).`); }
+      if (!parsed || typeof parsed !== "object") throw new Error("Connecteam returned an empty or invalid JSON response.");
+      const result = parsed as ApiResult<T>;
+      if (result.code != null && String(result.code) !== "200") throw new Error(result.message || `Connecteam API error ${result.code}`);
+      if (result.data !== undefined && result.data !== null) return result.data as T;
+      return parsed as T;
+    } catch (error) {
+      lastError = error;
+      const message = error instanceof Error ? error.message : String(error);
+      if (/session expired|HTTP 4\\d\\d|API error/i.test(message) || attempt >= 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+    }
   }
-  if (!response.ok) throw new Error(`Connecteam returned HTTP ${response.status}: ${text.slice(0, 300)}`);
-  let parsed: unknown;
-  try { parsed = JSON.parse(text); } catch { throw new Error("Connecteam returned a non-JSON response."); }
-  const result = parsed as ApiResult<T>;
-  if (result.code != null && String(result.code) !== "200") throw new Error(result.message || `Connecteam API error ${result.code}`);
-  if (result.data !== undefined && result.data !== null) return result.data as T;
-  if (parsed && typeof parsed === "object") return parsed as T;
-  throw new Error("Connecteam response did not contain data.");
+  throw lastError instanceof Error ? lastError : new Error("Connecteam request failed after retries.");
 }
 function addDays(date: string, days: number) {
   const [year, month, day] = date.split("-").map(Number);
@@ -139,7 +154,7 @@ function epochSeconds(value: unknown): number | null {
   }
   if (typeof value !== "string" || !value.trim()) return null;
   const raw = value.trim();
-  if (/^\\d{9,16}$/.test(raw)) return epochSeconds(Number(raw));
+  if (/^\d{9,16}$/.test(raw)) return epochSeconds(Number(raw));
   const parsed = Date.parse(raw);
   return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : null;
 }
