@@ -340,8 +340,12 @@ async function syncStaffScheduleAutomatically(date: string, requestedLocation: s
   }
 }
 async function loadStaffShiftsForDate(db: ReturnType<typeof createAdminClient>, date: string) {
-  if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+  const validDateFormat = typeof date === "string" && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(date);
+  const parsedDate = validDateFormat ? new Date(`${date}T00:00:00.000Z`) : null;
+  const validCalendarDate = parsedDate !== null && !Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === date;
+  if (!validCalendarDate) {
     throw new Error(`Invalid staff shift date: ${String(date)}`);
+  }
   }
   const { data, error } = await db.from("connecteam_staff_shifts")
     .select("work_date,location,start_time,end_time,user_ids,start_epoch")
