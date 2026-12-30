@@ -327,7 +327,7 @@ async function syncStaffScheduleAutomatically(date: string, requestedLocation: s
     if (!response.ok || !body?.shifts) {
       return body?.error || `Автосинхронизация завершилась с HTTP ${response.status}.`;
     }
-    const normalize = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim();
+    const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim();
     const target = normalize(requestedLocation);
     const locationFound = (body.locations || []).some(value => {
       const actual = normalize(value);
