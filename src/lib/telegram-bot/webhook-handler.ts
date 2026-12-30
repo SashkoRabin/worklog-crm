@@ -237,35 +237,40 @@ export async function handleTelegramWebhook(request: Request) {
           // prevent handling the action or cause webhook retry storms.
           console.warn("Telegram callback acknowledgement failed", callbackError);
         }
-        if (parts[1] === "home") await showStaffHome(chat, q.message?.message_id);
-        else if (parts[1] === "schedule") await showStaffScheduleHome(chat, q.message?.message_id);
-        else if (parts[1] === "loc") await showStaffDates(chat, Number(parts[2]), q.message?.message_id);
-        else if (parts[1] === "date") await showStaffForDate(chat, Number(parts[2]), parts[3], q.message?.message_id);
-        else if (parts[1] === "all" && parts[2] === "dates") await showStaffAllDates(chat, q.message?.message_id);
-        else if (parts[1] === "all" && parts[2] === "date") await showStaffAllForDate(chat, parts[3], q.message?.message_id);
-        else if (parts[1] === "back" && parts[2] === "loc") await showStaffLocations(chat, q.message?.message_id);
-        else if (parts[1] === "back" && parts[2] === "dates") await showStaffDates(chat, Number(parts[3]), q.message?.message_id);
-        else if (parts[1] === "leaderboard") await showStaffLeaderboard(chat, q.message?.message_id);
-        else if (parts[1] === "waiting") {
+        try {
+          const messageId = q.message?.message_id;
+          if (parts[1] === "home") await showStaffHome(chat, messageId);
+          else if (parts[1] === "schedule") await showStaffScheduleHome(chat, messageId);
+          else if (parts[1] === "loc") await showStaffDates(chat, Number(parts[2]), messageId);
+          else if (parts[1] === "date") await showStaffForDate(chat, Number(parts[2]), parts[3], messageId);
+          else if (parts[1] === "all" && parts[2] === "dates") await showStaffAllDates(chat, messageId);
+          else if (parts[1] === "all" && parts[2] === "date") await showStaffAllForDate(chat, parts[3], messageId);
+          else if (parts[1] === "back" && parts[2] === "loc") await showStaffLocations(chat, messageId);
+          else if (parts[1] === "back" && parts[2] === "dates") await showStaffDates(chat, Number(parts[3]), messageId);
+          else if (parts[1] === "leaderboard") await showStaffLeaderboard(chat, messageId);
+          else if (parts[1] === "waiting") await showWaitingShifts(chat, messageId);
+          else if (parts[1] === "employees") await showStaffEmployees(chat, Number(parts[2] || 0), messageId);
+          else if (parts[1] === "person") await showStaffEmployeeWeek(chat, parts[2] || "", Number(parts[3] || 0), messageId);
+          else if (parts[1] === "noop") { /* Pagination indicator only. */ }
+          else if (parts[1] === "menu") {
+            if (messageId) {
+              try { await telegramApi("deleteMessage", { chat_id: chat, message_id: messageId }); }
+              catch (deleteError) { console.warn("Could not remove staff flow message", deleteError); }
+            }
+            await sendMenu(chat, lang, account.reminders_enabled, true, q.from.id);
+          } else {
+            console.warn("Unknown staff callback action", q.data);
+          }
+        } catch (staffCallbackError) {
+          console.error("Staff callback failed", { data: q.data, error: staffCallbackError });
           try {
-            await showWaitingShifts(chat, q.message?.message_id);
-          } catch (waitingError) {
-            console.error("Could not load waiting shifts list", waitingError);
             await telegramApi("sendMessage", {
               chat_id: chat,
-              text: "⚠️ Возникли технические неполадки. Не удалось загрузить список ожидающих смену. Обратитесь к администратору @onesandred.",
+              text: "⚠️ Не удалось выполнить действие. Ошибка записана в журнал, попробуйте ещё раз или обратитесь к администратору.",
             });
+          } catch (notifyError) {
+            console.error("Could not notify about staff callback failure", notifyError);
           }
-        }
-        else if (parts[1] === "employees") await showStaffEmployees(chat, Number(parts[2] || 0), q.message?.message_id);
-        else if (parts[1] === "person") await showStaffEmployeeWeek(chat, parts[2] || "", Number(parts[3] || 0), q.message?.message_id);
-        else if (parts[1] === "noop") { /* Pagination indicator only. */ }
-        else if (parts[1] === "menu") {
-          if (q.message?.message_id) {
-            try { await telegramApi("deleteMessage", { chat_id: chat, message_id: q.message.message_id }); }
-            catch (deleteError) { console.warn("Could not remove staff flow message", deleteError); }
-          }
-          await sendMenu(chat, lang, account.reminders_enabled, true, q.from.id);
         }
       } else if (q.data?.startsWith("lang:")) {
         const value = q.data.slice(5) as Lang;
