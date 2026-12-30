@@ -4036,3 +4036,35 @@ h2 {
 .admin-pairing-code{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0;padding:14px;border:1px solid var(--border,rgba(130,138,153,.22));border-radius:12px;background:var(--surface-soft,rgba(130,138,153,.07))}
 .admin-pairing-code strong{font:700 24px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:3px}
 .admin-pairing-code small{flex-basis:100%;color:var(--muted,#858b99)}
+
+/* Clear, responsive Connecteam connection flow */
+.admin-connecteam-session .admin-session-fields{display:grid;gap:14px;min-width:0}
+.admin-connect-title{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+.admin-connect-title p{margin:5px 0 0;max-width:680px}
+.admin-connection-state{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;padding:6px 10px;border:1px solid rgba(43,180,132,.24);border-radius:999px;background:rgba(43,180,132,.09);color:#32ad83;font-size:11px;font-weight:650}
+.admin-connection-state:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.admin-connection-state.is-off{border-color:rgba(220,90,100,.25);background:rgba(220,90,100,.08);color:#dc6974}
+.admin-connect-steps{display:grid;gap:9px;margin:0;padding:0;list-style:none;counter-reset:connect-step}
+.admin-connect-steps li{display:grid;grid-template-columns:26px minmax(0,1fr);column-gap:10px;align-items:start;padding:10px 12px;border:1px solid var(--border,rgba(130,138,153,.18));border-radius:11px;background:var(--surface-soft,rgba(130,138,153,.045));counter-increment:connect-step}
+.admin-connect-steps li:before{content:counter(connect-step);display:grid;place-items:center;width:24px;height:24px;border-radius:8px;background:rgba(128,104,232,.14);color:#9a83f4;font-size:11px;font-weight:750;grid-row:span 2}
+.admin-connect-steps li b{font-size:12px}
+.admin-connect-steps li span{margin-top:2px;color:var(--muted,#9290a0);font-size:11px;line-height:1.45}
+.admin-connect-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.admin-connect-actions>.admin-primary-action{margin:0}
+.admin-pairing-code{flex:1 1 260px;min-width:0;margin:0;padding:10px 12px}
+.admin-pairing-code strong{font-size:21px;letter-spacing:2px}
+.admin-manual-fallback{padding:12px 14px;border:1px solid var(--border,rgba(130,138,153,.18));border-radius:11px}
+.admin-manual-fallback summary{cursor:pointer;color:var(--muted,#9992a8);font-size:12px;font-weight:650}
+.admin-manual-fallback>p{margin:10px 0;color:var(--muted,#9992a8);font-size:11px;line-height:1.5}
+.admin-manual-fallback label{display:grid;gap:5px;margin:10px 0;font-size:11px}
+.admin-manual-fallback textarea,.admin-manual-fallback input{width:100%;min-width:0}
+.admin-manual-fallback>small{display:block;margin:8px 0;color:var(--muted,#9992a8);font-size:10px}
+@media(max-width:720px){
+ .admin-connect-title{display:grid;gap:9px}
+ .admin-connection-state{justify-self:start;max-width:100%;white-space:normal}
+ .admin-connect-steps li{padding:9px}
+ .admin-connect-actions{align-items:stretch}
+ .admin-connect-actions>.admin-primary-action{width:100%}
+ .admin-pairing-code{flex-basis:100%}
+ .admin-connect-steps li span{font-size:10px}
+}
