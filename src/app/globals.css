@@ -4031,3 +4031,8 @@ h2 {
     line-height: 1.15;
   }
 }
+
+/* Connecteam browser-extension pairing */
+.admin-pairing-code{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0;padding:14px;border:1px solid var(--border,rgba(130,138,153,.22));border-radius:12px;background:var(--surface-soft,rgba(130,138,153,.07))}
+.admin-pairing-code strong{font:700 24px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:3px}
+.admin-pairing-code small{flex-basis:100%;color:var(--muted,#858b99)}
