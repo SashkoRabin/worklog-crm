@@ -103,7 +103,7 @@ async function requestConnecteam<T>(path: string, method: "GET" | "POST", body?:
     } catch (error) {
       lastError = error;
       const message = error instanceof Error ? error.message : String(error);
-      if (/session expired|HTTP 4\\d\\d|API error/i.test(message) || attempt >= 2) throw error;
+      if (/session expired|HTTP 4\d\d|HTTP 429|API error/i.test(message) || attempt >= 2) throw error;
       await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
     }
   }
