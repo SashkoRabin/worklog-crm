@@ -9,16 +9,19 @@ const SHIFTS_COURSE_ID = "11889080";
 const USERS_OBJECT_ID = "13957586";
 const BASE_URL = "https://app.connecteam.com";
 
-type ConnecteamShift = {
+type ConnecteamShift = Record<string, unknown> & {
   id?: string | number;
   shiftId?: string | number;
+  shift_id?: string | number;
   title?: string;
   name?: string;
-  location?: string;
+  location?: unknown;
   startTime?: number | string;
   endTime?: number | string;
   startEpoch?: number | string;
   endEpoch?: number | string;
+  start_time?: number | string;
+  end_time?: number | string;
   timezone?: string;
   assignedUserIds?: unknown;
   assignedUsers?: unknown;
@@ -86,7 +89,7 @@ async function requestConnecteam<T>(path: string, method: "GET" | "POST", body?:
   let parsed: unknown;
   try { parsed = JSON.parse(text); } catch { throw new Error("Connecteam returned a non-JSON response."); }
   const result = parsed as ApiResult<T>;
-  if (result.code && result.code !== 200) throw new Error(result.message || `Connecteam API error ${result.code}`);
+  if (result.code != null && String(result.code) !== "200") throw new Error(result.message || `Connecteam API error ${result.code}`);
   if (result.data !== undefined && result.data !== null) return result.data as T;
   if (parsed && typeof parsed === "object") return parsed as T;
   throw new Error("Connecteam response did not contain data.");
@@ -111,51 +114,91 @@ function pragueMidnightEpoch(date: string) {
   return Math.floor(candidate / 1000);
 }
 
-function extractShifts(payload: unknown): ConnecteamShift[] {
-  if (Array.isArray(payload)) return payload as ConnecteamShift[];
-  if (!payload || typeof payload !== "object") return [];
-  const value = payload as Record<string, unknown>;
-  for (const key of ["shifts", "items", "results", "rows"]) {
-    if (Array.isArray(value[key])) return value[key] as ConnecteamShift[];
+function extractShifts(payload: unknown, depth = 0): ConnecteamShift[] {
+  if (depth > 8 || payload == null) return [];
+  if (Array.isArray(payload)) {
+    const records = payload.filter((item): item is ConnecteamShift => Boolean(item && typeof item === "object" && !Array.isArray(item)));
+    if (records.length) return records;
+    return payload.flatMap(item => extractShifts(item, depth + 1));
   }
-  for (const key of ["data", "result", "payload"]) {
+  if (typeof payload !== "object") return [];
+  const value = payload as Record<string, unknown>;
+  for (const key of ["shifts", "items", "results", "rows", "shiftList", "shiftItems", "schedule", "data", "result", "payload", "response"]) {
     const nested = value[key];
-    if (nested && typeof nested === "object") {
-      const result = extractShifts(nested);
-      if (result.length) return result;
-    }
+    if (nested == null) continue;
+    const records = extractShifts(nested, depth + 1);
+    if (records.length) return records;
   }
   return [];
 }
 
+function epochSeconds(value: unknown): number | null {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const seconds = value > 1_000_000_000_000 ? value / 1000 : value;
+    return seconds > 0 ? Math.floor(seconds) : null;
+  }
+  if (typeof value !== "string" || !value.trim()) return null;
+  const raw = value.trim();
+  if (/^\\d{9,16}$/.test(raw)) return epochSeconds(Number(raw));
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? Math.floor(parsed / 1000) : null;
+}
+function nestedLabel(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number") return String(value).trim();
+  if (!value || typeof value !== "object") return "";
+  const record = value as Record<string, unknown>;
+  for (const key of ["name", "title", "label", "value", "locationName", "displayName"]) {
+    const result = nestedLabel(record[key]);
+    if (result) return result;
+  }
+  return "";
+}
+function shiftTitle(shift: ConnecteamShift): string {
+  for (const key of ["title", "name", "location", "locationName", "site", "workplace", "position", "job"]) {
+    const value = nestedLabel(shift[key]);
+    if (value) return repairMojibake(value);
+  }
+  return "";
+}
+function extractUsers(payload: unknown): ConnecteamUser[] {
+  if (Array.isArray(payload)) return payload.filter((item): item is ConnecteamUser => Boolean(item && typeof item === "object" && ("userid" in item || "userId" in item || "id" in item)));
+  if (!payload || typeof payload !== "object") return [];
+  const value = payload as Record<string, unknown>;
+  for (const key of ["users", "items", "results", "rows", "data", "result", "payload"]) {
+    const users = extractUsers(value[key]);
+    if (users.length) return users;
+  }
+  return [];
+}
 function extractAssignedUserIds(shift: ConnecteamShift): string[] {
-  const values = [shift.assignedUserIds, shift.assignedUsers, shift.userIds, shift.users, shift.userId];
+  const values = [
+    shift.assignedUserIds, shift.assignedUsers, shift.userIds, shift.users, shift.userId,
+    shift.assignees, shift.assignments, shift.members, shift.employees, shift.user,
+  ];
   const ids = new Set<string>();
-  const visit = (value: unknown): void => {
-    if (value == null) return;
+  const visit = (value: unknown, depth = 0): void => {
+    if (value == null || depth > 7) return;
     if (typeof value === "string" || typeof value === "number") {
       const id = String(value).trim();
       if (id) ids.add(id);
       return;
     }
-    if (Array.isArray(value)) {
-      value.forEach(visit);
-      return;
-    }
+    if (Array.isArray(value)) { value.forEach(item => visit(item, depth + 1)); return; }
     if (typeof value === "object") {
       const record = value as Record<string, unknown>;
-      const id = record.userId ?? record.userid ?? record.userID ?? record.id ?? record.value;
-      if (id != null && (typeof id === "string" || typeof id === "number")) {
-        const normalized = String(id).trim();
-        if (normalized) ids.add(normalized);
-      } else {
-        for (const key of ["user", "users", "assignee", "assignees", "assignedUser", "assignedUsers"]) {
-          if (record[key] != null) visit(record[key]);
+      for (const key of ["userId", "userid", "userID", "employeeId", "employeeID", "id", "value"]) {
+        const id = record[key];
+        if (typeof id === "string" || typeof id === "number") {
+          const normalized = String(id).trim();
+          if (normalized) ids.add(normalized);
         }
+      }
+      for (const key of ["user", "users", "assignee", "assignees", "assignedUser", "assignedUsers", "employee", "employees", "members", "items"]) {
+        if (record[key] != null) visit(record[key], depth + 1);
       }
     }
   };
-  values.forEach(visit);
+  values.forEach(value => visit(value));
   return [...ids];
 }
 
@@ -201,7 +244,7 @@ export async function GET(request: Request) {
     ]);
 
     const shifts = extractShifts(shiftData);
-    const users = Array.isArray(userData.users) ? userData.users : [];
+    const users = extractUsers(userData).map((user) => ({ ...user, userid: user.userid ?? (user as Record<string, unknown>).userId as string | number ?? (user as Record<string, unknown>).id as string | number }));
     if (!users.length) throw new Error("Connecteam directory returned no users; refusing to overwrite the current snapshot.");
     if (!shifts.length) {
       const payloadKeys = shiftData && typeof shiftData === "object" ? Object.keys(shiftData as object) : [];
@@ -223,17 +266,17 @@ export async function GET(request: Request) {
     }
 
     const shiftRows = shifts.flatMap((shift) => {
-      const id = shift.id ?? shift.shiftId;
-      const start = Number(shift.startTime ?? shift.startEpoch);
-      const end = Number(shift.endTime ?? shift.endEpoch);
-      const title = (shift.title || shift.name || shift.location || "").trim();
-      if (id == null || !Number.isFinite(start) || !Number.isFinite(end) || end <= start || !title) return [];
+      const id = shift.id ?? shift.shiftId ?? shift.shift_id ?? shift.uuid;
+      const start = epochSeconds(shift.startTime ?? shift.startEpoch ?? shift.start_time ?? shift.start ?? shift.startsAt ?? shift.startDateTime);
+      const end = epochSeconds(shift.endTime ?? shift.endEpoch ?? shift.end_time ?? shift.end ?? shift.endsAt ?? shift.endDateTime);
+      const title = shiftTitle(shift);
+      if (id == null || start == null || end == null || end <= start || !title) return [];
       return [{
         connecteam_shift_id: String(id),
         work_date: localDate(start),
-        location: repairMojibake(title),
-        start_time: localTime(start, shift.timezone),
-        end_time: localTime(end, shift.timezone),
+        location: title,
+        start_time: localTime(start, typeof shift.timezone === "string" ? shift.timezone : "Europe/Prague"),
+        end_time: localTime(end, typeof shift.timezone === "string" ? shift.timezone : "Europe/Prague"),
         start_epoch: start,
         end_epoch: end,
         user_ids: extractAssignedUserIds(shift),
