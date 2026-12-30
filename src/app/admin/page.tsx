@@ -112,6 +112,18 @@ export default function AdminPage() {
   const allShifts = useMemo(() => (data?.employees || []).flatMap(person => person.currentShifts.map(shift => ({ ...shift, employee: person.name, employeeId: person.id }))).sort((a,b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start)), [data]);
   const activeEmployees = useMemo(() => (data?.employees || []).filter(person => !person.archived), [data]);
   useEffect(() => { setRateDraft(selected?.hourlyRate == null ? "" : String(selected.hourlyRate)); }, [selectedId, selected?.hourlyRate]);
+  useEffect(() => {
+    if (section !== "settings") return;
+    let active = true;
+    fetch("/api/connecteam/staff-session", { credentials: "same-origin", cache: "no-store" })
+      .then(async response => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "Unable to read session status.");
+        if (active) setSessionStatus(body.configured ? `Configured (${body.source})${body.updatedAt ? ` · updated ${new Date(body.updatedAt).toLocaleString()}` : ""}` : "Missing");
+      })
+      .catch(() => { if (active) setSessionStatus("Status unavailable"); });
+    return () => { active = false; };
+  }, [section]);
 
   async function sync() {
     setSyncing(true); setError(""); setNotice("");
