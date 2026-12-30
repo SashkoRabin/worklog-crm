@@ -5,25 +5,29 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>WorkLog · Connecteam</title>
   <style>
-    body{font:14px system-ui,sans-serif;width:330px;margin:0;padding:18px;background:#111827;color:#f9fafb}
-    h2{font-size:17px;margin:0 0 8px}p{color:#cbd5e1;line-height:1.45;margin:8px 0 14px}
-    label{display:block;font-size:12px;color:#cbd5e1;margin:12px 0 5px}
-    input{box-sizing:border-box;width:100%;padding:10px;border:1px solid #475569;border-radius:8px;background:#1f2937;color:white;font:inherit}
-    button{width:100%;border:0;border-radius:8px;padding:11px;margin-top:10px;background:#8b5cf6;color:white;font-weight:650;cursor:pointer}
-    button.secondary{background:#374151}button:disabled{opacity:.5;cursor:default}
-    #status{font-size:12px;min-height:34px;margin-top:12px;color:#cbd5e1;white-space:pre-wrap}
-    .hint{font-size:11px;color:#94a3b8}
+    *{box-sizing:border-box}body{font:13px/1.45 system-ui,-apple-system,sans-serif;width:350px;margin:0;padding:18px;background:#15131d;color:#f7f4ff}
+    .brand{display:flex;align-items:center;gap:10px;margin-bottom:16px}.logo{display:grid;place-items:center;width:34px;height:34px;border-radius:11px;background:#8068e8;font-weight:800}.brand b{font-size:15px}.brand small{display:block;color:#a9a2b8;font-size:10px}
+    h2{font-size:17px;margin:0 0 6px}p{color:#aaa4b7;margin:0 0 14px}
+    .step{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #302c3a}.num{flex:0 0 23px;height:23px;border-radius:8px;display:grid;place-items:center;background:#29243a;color:#c5b5ff;font-weight:700}.step b{display:block;font-size:12px}.step span{display:block;color:#a9a2b8;font-size:11px}
+    label{display:block;font-size:11px;color:#c9c3d4;margin:16px 0 5px}input{width:100%;padding:11px;border:1px solid #484155;border-radius:9px;background:#211e2b;color:white;font:700 15px ui-monospace,monospace;letter-spacing:2px;text-transform:uppercase}
+    button{width:100%;border:0;border-radius:9px;padding:11px;margin-top:10px;background:#8068e8;color:white;font-weight:700;cursor:pointer}button.secondary{background:#302b3d;color:#e4def1}button:disabled{opacity:.45;cursor:default}
+    #status{display:flex;gap:8px;align-items:flex-start;padding:11px;margin-top:13px;border:1px solid #393346;border-radius:9px;background:#201d29;color:#c7c0d3;font-size:11px;min-height:44px}.dot{width:7px;height:7px;flex:0 0 7px;margin-top:4px;border-radius:50%;background:#e5a84b}#status.ready .dot{background:#35c58a}#status.error .dot{background:#ef727b}
+    .hint{font-size:10px;color:#8f899e;margin:12px 0 0}
   </style>
 </head>
 <body>
-  <h2>Connecteam → WorkLog</h2>
-  <p>Open Connecteam and sign in. The extension captures only the session headers used by Connecteam API requests. Nothing is sent until you press Pair.</p>
+  <div class="brand"><div class="logo">WL</div><div><b>WorkLog Connecteam</b><small>SECURE SESSION CONNECTION</small></div></div>
+  <h2>Connect your Connecteam account</h2>
+  <p>Keep the Connecteam tab open and signed in. The extension captures the session from its API traffic. It is sent only after you press the connect button.</p>
+  <div class="step"><div class="num">1</div><div><b>Open Connecteam</b><span>Sign in to the account you want WorkLog to use.</span></div></div>
+  <div class="step"><div class="num">2</div><div><b>Generate a code in WorkLog</b><span>Admin → Workspace settings → Generate one-time code.</span></div></div>
+  <div class="step"><div class="num">3</div><div><b>Connect below</b><span>Paste the 10-character code and connect.</span></div></div>
   <button id="open" class="secondary">Open Connecteam</button>
-  <label for="code">One-time pairing code from WorkLog Admin → Settings</label>
-  <input id="code" autocomplete="one-time-code" placeholder="10-character code">
-  <button id="pair" disabled>Send session to WorkLog</button>
-  <div id="status">Waiting for an authenticated Connecteam API request…</div>
-  <p class="hint">Captured credentials stay in temporary extension storage and are cleared after pairing. Use only on your own WorkLog account.</p>
+  <label for="code">One-time code</label>
+  <input id="code" maxlength="10" autocomplete="one-time-code" placeholder="XXXXXXXXXX">
+  <button id="pair" disabled>Connect to WorkLog</button>
+  <div id="status"><i class="dot"></i><span>Waiting for an authenticated Connecteam API request…</span></div>
+  <p class="hint">Your session is transmitted over HTTPS, verified by WorkLog and encrypted before storage. Temporary captured data is cleared after successful connection.</p>
   <script src="popup.js"></script>
 </body>
 </html>
