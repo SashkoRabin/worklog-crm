@@ -340,23 +340,31 @@ async function syncStaffScheduleAutomatically(date: string, requestedLocation: s
   }
 }
 async function loadStaffShiftsForDate(db: ReturnType<typeof createAdminClient>, date: string) {
-  const dayStart = pragueMidnightEpoch(date);
-  const nextDayStart = pragueMidnightEpoch(addDays(date, 1));
-  const [byDate, byEpoch] = await Promise.all([
-    db.from("connecteam_staff_shifts").select("work_date,location,start_time,end_time,user_ids,start_epoch").eq("work_date", date),
-    db.from("connecteam_staff_shifts").select("work_date,location,start_time,end_time,user_ids,start_epoch").gte("start_epoch", dayStart).lt("start_epoch", nextDayStart),
-  ]);
-  if (byDate.error) throw byDate.error;
-  if (byEpoch.error) throw byEpoch.error;
-  const unique = new Map<string, StaffShift & { start_epoch?: number | string | null }>();
-  for (const shift of [...(byDate.data || []), ...(byEpoch.data || [])] as (StaffShift & { start_epoch?: number | string | null })[]) {
-    const key = `${shift.work_date}|${shift.start_epoch ?? ""}|${shift.start_time}|${shift.end_time}|${shift.location}`;
-    unique.set(key, shift);
+  if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+    throw new Error(`Invalid staff shift date: ${String(date)}`);
   }
-  return [...unique.values()]
-    .filter(shift => shift.work_date === date || (shift.start_epoch != null && pragueDateFromEpoch(Number(shift.start_epoch)) === date))
-    .map(shift => ({ ...shift, work_date: shift.start_epoch != null ? pragueDateFromEpoch(Number(shift.start_epoch)) : shift.work_date }))
-    .sort((left, right) => left.start_time.localeCompare(right.start_time));
+  const { data, error } = await db.from("connecteam_staff_shifts")
+    .select("work_date,location,start_time,end_time,user_ids,start_epoch")
+    .eq("work_date", date)
+    .order("start_time", { ascending: true });
+  if (error) throw new Error(`Staff shift lookup failed for ${date}: ${error.message}`);
+  const unique = new Map<string, StaffShift & { start_epoch?: number | string | null }>();
+  for (const raw of (data || []) as unknown[]) {
+    if (!raw || typeof raw !== "object") continue;
+    const row = raw as Record<string, unknown>;
+    const workDate = typeof row.work_date === "string" ? row.work_date : "";
+    const location = typeof row.location === "string" ? row.location : "";
+    const startTime = typeof row.start_time === "string" ? row.start_time : "";
+    const endTime = typeof row.end_time === "string" ? row.end_time : "";
+    if (!workDate || !startTime || !endTime) continue;
+    const userIds = Array.isArray(row.user_ids) ? row.user_ids.map(value => String(value)).filter(Boolean) : [];
+    const shift: StaffShift & { start_epoch?: number | string | null } = {
+      work_date: workDate, location, start_time: startTime, end_time: endTime, user_ids: userIds,
+      ...(typeof row.start_epoch === "number" || typeof row.start_epoch === "string" ? { start_epoch: row.start_epoch } : {}),
+    };
+    unique.set(`${workDate}|${shift.start_epoch ?? ""}|${startTime}|${endTime}|${location}`, shift);
+  }
+  return [...unique.values()].sort((left, right) => left.start_time.localeCompare(right.start_time));
 }
 
 export async function showStaffForDate(chat: number, index: number, mode: string, messageId?: number) {
@@ -379,10 +387,14 @@ export async function showStaffForDate(chat: number, index: number, mode: string
       shifts = allDateShifts.filter(matchesLocation);
     }
   }
-  const ids = [...new Set(shifts.flatMap(shift => (shift.user_ids || []).map(String)))];
-  const { data: users, error: usersError } = await db.from("connecteam_staff_users").select("connecteam_user_id,first_name,last_name").in("connecteam_user_id", ids.length ? ids : ["__none__"]);
-  if (usersError) throw usersError;
-  const names = new Map((users || []).map(user => [String(user.connecteam_user_id), `${user.first_name} ${user.last_name}`.trim()]));
+  const ids = [...new Set(shifts.flatMap(shift => Array.isArray(shift.user_ids) ? shift.user_ids.map(String) : []))].filter(Boolean);
+  let names = new Map<string, string>();
+  if (ids.length) {
+    const { data: users, error: usersError } = await db.from("connecteam_staff_users")
+      .select("connecteam_user_id,first_name,last_name").in("connecteam_user_id", ids);
+    if (usersError) throw new Error(`Staff employee lookup failed: ${usersError.message}`);
+    names = new Map((users || []).map(user => [String(user.connecteam_user_id), `${String(user.first_name || "")} ${String(user.last_name || "")}`.trim()]));
+  }
   const safeDate = typeof date === "string" ? date : String(date ?? "");
   const lines = [`📍 <b>${escapeHtml(String(location))}</b>`, `📅 ${formatDate(safeDate, "ru")}`, ""];
   if (!shifts.length) {
