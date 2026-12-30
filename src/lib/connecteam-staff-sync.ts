@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/telegram-server";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -57,56 +58,131 @@ function localTime(epoch: number, timezone = "Europe/Prague") {
     timeZone: timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23",
   }).format(new Date(epoch * 1000));
 }
-function credentials() {
-  const cookie = process.env.CONNECTEAM_COOKIE?.trim();
-  const csrf = process.env.CONNECTEAM_CSRF_TOKEN?.trim();
-  if (!cookie || !csrf) throw new Error("Connecteam session is not configured. Set CONNECTEAM_COOKIE and CONNECTEAM_CSRF_TOKEN.");
-  if (/[\r\n]/.test(cookie) || /[\r\n]/.test(csrf)) throw new Error("Invalid Connecteam session configuration.");
-  return { cookie, csrf };
+type ConnecteamSession = { cookie: string; csrf: string; source: "environment" | "stored" };
+
+function encryptionKey() {
+  const encoded = process.env.CONNECTEAM_ENCRYPTION_KEY;
+  if (!encoded) throw new Error("CONNECTEAM_ENCRYPTION_KEY is required to store a Connecteam API session securely.");
+  const key = Buffer.from(encoded, "base64");
+  if (key.length !== 32) throw new Error("CONNECTEAM_ENCRYPTION_KEY must be a base64-encoded 32-byte key.");
+  return key;
 }
-async function requestConnecteam<T>(path: string, method: "GET" | "POST", body?: unknown): Promise<T> {
-  const { cookie, csrf } = credentials();
+function encryptSession(value: string) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", encryptionKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return `${iv.toString("base64")}.${cipher.getAuthTag().toString("base64")}.${encrypted.toString("base64")}`;
+}
+function decryptSession(value: string) {
+  const [iv, tag, encrypted] = value.split(".");
+  if (!iv || !tag || !encrypted) throw new Error("Saved Connecteam session is malformed.");
+  const decipher = createDecipheriv("aes-256-gcm", encryptionKey(), Buffer.from(iv, "base64"));
+  decipher.setAuthTag(Buffer.from(tag, "base64"));
+  return Buffer.concat([decipher.update(Buffer.from(encrypted, "base64")), decipher.final()]).toString("utf8");
+}
+function validateSession(cookie: unknown, csrf: unknown): ConnecteamSession {
+  if (typeof cookie !== "string" || typeof csrf !== "string") throw new Error("Provide both the Connecteam Cookie header and CSRF token.");
+  const normalizedCookie = cookie.trim();
+  const normalizedCsrf = csrf.trim();
+  if (!normalizedCookie || !normalizedCsrf) throw new Error("Both Connecteam session fields are required.");
+  if (/[\\r\\n]/.test(normalizedCookie) || /[\\r\\n]/.test(normalizedCsrf)) throw new Error("Session values must not contain line breaks.");
+  if (normalizedCookie.length > 12000 || normalizedCsrf.length > 2048) throw new Error("Connecteam session data is too long.");
+  return { cookie: normalizedCookie, csrf: normalizedCsrf, source: "stored" };
+}
+async function loadSessionCandidates(): Promise<ConnecteamSession[]> {
+  const candidates: ConnecteamSession[] = [];
+  const envCookie = process.env.CONNECTEAM_COOKIE?.trim();
+  const envCsrf = process.env.CONNECTEAM_CSRF_TOKEN?.trim();
+  if (envCookie && envCsrf && !/[\\r\\n]/.test(envCookie) && !/[\\r\\n]/.test(envCsrf)) {
+    candidates.push({ cookie: envCookie, csrf: envCsrf, source: "environment" });
+  }
+  try {
+    const { data, error } = await createAdminClient().from("connecteam_api_sessions")
+      .select("session_encrypted").eq("id", "staff-sync").maybeSingle();
+    if (error && error.code !== "42P01" && error.code !== "PGRST205") throw error;
+    if (data?.session_encrypted) {
+      const parsed = JSON.parse(decryptSession(data.session_encrypted)) as { cookie?: unknown; csrf?: unknown };
+      const stored = validateSession(parsed.cookie, parsed.csrf);
+      if (!candidates.some(item => item.cookie === stored.cookie && item.csrf === stored.csrf)) candidates.push(stored);
+    }
+  } catch (error) {
+    console.error("Could not load encrypted Connecteam session fallback", error);
+    if (!candidates.length) throw new Error("No usable Connecteam session is configured. Add a session in Admin → Settings.");
+  }
+  if (!candidates.length) throw new Error("Connecteam session is missing. Add a session in Admin → Settings.");
+  return candidates;
+}
+export async function saveConnecteamStaffSession(cookie: string, csrf: string) {
+  const session = validateSession(cookie, csrf);
+  // Validate the new session against a read-only endpoint before replacing
+  // the currently working credentials.
+  await requestConnecteam("/api/UserDashboard/Directory/Users/?objectId=" + USERS_OBJECT_ID, "GET", undefined, [session]);
+  const { error } = await createAdminClient().from("connecteam_api_sessions").upsert({
+    id: "staff-sync",
+    session_encrypted: encryptSession(JSON.stringify({ cookie: session.cookie, csrf: session.csrf })),
+    updated_at: new Date().toISOString(),
+  }, { onConflict: "id" });
+  if (error) throw new Error("Session was verified but could not be saved securely: " + error.message);
+  return { ok: true as const };
+}
+export async function getConnecteamStaffSessionStatus() {
+  const envConfigured = Boolean(process.env.CONNECTEAM_COOKIE?.trim() && process.env.CONNECTEAM_CSRF_TOKEN?.trim());
+  const { data, error } = await createAdminClient().from("connecteam_api_sessions")
+    .select("updated_at").eq("id", "staff-sync").maybeSingle();
+  if (error && error.code !== "42P01" && error.code !== "PGRST205") throw error;
+  return { configured: envConfigured || Boolean(data), source: data ? "stored" as const : envConfigured ? "environment" as const : "missing" as const, updatedAt: data?.updated_at ?? null };
+}
+async function requestConnecteam<T>(path: string, method: "GET" | "POST", body?: unknown, suppliedSessions?: ConnecteamSession[]): Promise<T> {
+  const sessions = suppliedSessions || await loadSessionCandidates();
   let lastError: unknown = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const response = await fetch(`${BASE_URL}${path}`, {
-        method,
-        headers: {
-          Accept: "application/json, */*",
-          "Content-Type": "application/json",
-          Cookie: cookie,
-          "x-csrf-token": csrf,
-          Referer: `${BASE_URL}/index.html`,
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-        cache: "no-store",
-        redirect: "manual",
-        signal: AbortSignal.timeout(15_000),
-      });
-      const text = await response.text();
-      if (response.status === 401 || response.status === 403 || response.status === 302) {
-        throw new Error("Connecteam session expired or was rejected. Refresh CONNECTEAM_COOKIE and CONNECTEAM_CSRF_TOKEN.");
-      }
-      if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+  for (const session of sessions) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const requestBody = body && typeof body === "object"
+          ? { ...(body as Record<string, unknown>), _spirit: session.csrf }
+          : body;
+        const response = await fetch(`${BASE_URL}${path}`, {
+          method,
+          headers: {
+            Accept: "application/json, */*",
+            "Content-Type": "application/json",
+            Cookie: session.cookie,
+            "x-csrf-token": session.csrf,
+            Referer: `${BASE_URL}/index.html`,
+          },
+          ...(requestBody === undefined ? {} : { body: JSON.stringify(requestBody) }),
+          cache: "no-store",
+          redirect: "manual",
+          signal: AbortSignal.timeout(15_000),
+        });
+        const text = await response.text();
+        if (response.status === 401 || response.status === 403 || response.status === 302) {
+          lastError = new Error(`Connecteam rejected the ${session.source} session (HTTP ${response.status}).`);
+          break; // Try the next independently stored session.
+        }
+        if ((response.status === 429 || response.status >= 500) && attempt < 2) {
+          await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
+          continue;
+        }
+        if (!response.ok) throw new Error(`Connecteam returned HTTP ${response.status}: ${text.slice(0, 300)}`);
+        let parsed: unknown;
+        try { parsed = JSON.parse(text); } catch { throw new Error(`Connecteam returned non-JSON data (HTTP ${response.status}, content-type ${response.headers.get("content-type") || "unknown"}).`); }
+        if (!parsed || typeof parsed !== "object") throw new Error("Connecteam returned an empty or invalid JSON response.");
+        const result = parsed as ApiResult<T>;
+        if (result.code != null && String(result.code) !== "200") throw new Error(result.message || `Connecteam API error ${result.code}`);
+        if (result.data !== undefined && result.data !== null) return result.data as T;
+        return parsed as T;
+      } catch (error) {
+        lastError = error;
+        const message = error instanceof Error ? error.message : String(error);
+        if (/HTTP 4\\d\\d|API error/i.test(message) || attempt >= 2) break;
         await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
-        continue;
       }
-      if (!response.ok) throw new Error(`Connecteam returned HTTP ${response.status}: ${text.slice(0, 300)}`);
-      let parsed: unknown;
-      try { parsed = JSON.parse(text); } catch { throw new Error(`Connecteam returned non-JSON data (HTTP ${response.status}, content-type ${response.headers.get("content-type") || "unknown"}).`); }
-      if (!parsed || typeof parsed !== "object") throw new Error("Connecteam returned an empty or invalid JSON response.");
-      const result = parsed as ApiResult<T>;
-      if (result.code != null && String(result.code) !== "200") throw new Error(result.message || `Connecteam API error ${result.code}`);
-      if (result.data !== undefined && result.data !== null) return result.data as T;
-      return parsed as T;
-    } catch (error) {
-      lastError = error;
-      const message = error instanceof Error ? error.message : String(error);
-      if (/session expired|HTTP 4\d\d|HTTP 429|API error/i.test(message) || attempt >= 2) throw error;
-      await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
     }
   }
-  throw lastError instanceof Error ? lastError : new Error("Connecteam request failed after retries.");
+  throw lastError instanceof Error
+    ? new Error(`Connecteam session failed for all configured credentials. Update the session in Admin → Settings. Details: ${lastError.message}`)
+    : new Error("Connecteam request failed.");
 }
 function addDays(date: string, days: number) {
   const [year, month, day] = date.split("-").map(Number);
@@ -229,7 +305,7 @@ export type ConnecteamStaffSyncResult = {
 
 export async function syncConnecteamStaffSchedule(requestedMonthInput?: string): Promise<ConnecteamStaffSyncResult> {
   try {
-    credentials();
+    const sessions = await loadSessionCandidates();
     const requestedMonth = requestedMonthInput || localDate(Date.now() / 1000).slice(0, 7);
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)) {
       throw new Error("Invalid month. Expected YYYY-MM.");
@@ -251,12 +327,14 @@ export async function syncConnecteamStaffSchedule(requestedMonthInput?: string):
           startDate: new Date(startTime * 1000).toISOString(),
           endDate: new Date(endTime * 1000).toISOString(),
           timezone: "Europe/Prague",
-          _spirit: credentials().csrf,
         },
+        sessions,
       ),
       requestConnecteam<{ users: ConnecteamUser[] }>(
         `/api/UserDashboard/Directory/Users/?objectId=${USERS_OBJECT_ID}`,
         "GET",
+        undefined,
+        sessions,
       ),
     ]);
 
