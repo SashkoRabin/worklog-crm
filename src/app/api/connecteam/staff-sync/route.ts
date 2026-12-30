@@ -259,7 +259,15 @@ export async function GET(request: Request) {
     ]);
 
     const shifts = extractShifts(shiftData);
-    const users = extractUsers(userData).map((user) => ({ ...user, userid: user.userid ?? (user as Record<string, unknown>).userId as string | number ?? (user as Record<string, unknown>).id as string | number }));
+    const users = extractUsers(userData).map((user) => {
+      const record = user as Record<string, unknown>;
+      return {
+        userid: (record.userid ?? record.userId ?? record.id) as string | number,
+        firstname: String(record.firstname ?? record.firstName ?? record.first_name ?? ""),
+        lastname: String(record.lastname ?? record.lastName ?? record.last_name ?? ""),
+        isArchived: Boolean(record.isArchived ?? record.is_archived),
+      };
+    });
     if (!users.length) throw new Error("Connecteam directory returned no users; refusing to overwrite the current snapshot.");
     if (!shifts.length) {
       const payloadKeys = shiftData && typeof shiftData === "object" ? Object.keys(shiftData as object) : [];
