@@ -69,8 +69,8 @@ type StaffShift = {
   location: string;
   start_time: string;
   end_time: string;
-  start_epoch?: number;
-  end_epoch?: number;
+  start_epoch?: number | string;
+  end_epoch?: number | string;
   user_ids: string[];
 };
 type StaffUser = {
@@ -348,7 +348,7 @@ async function loadStaffShiftsForDate(db: ReturnType<typeof createAdminClient>, 
     .eq("work_date", date)
     .order("start_time", { ascending: true });
   if (error) throw new Error(`Staff shift lookup failed for ${date}: ${error.message}`);
-  const unique = new Map<string, StaffShift & { start_epoch?: number | string | null }>();
+  const unique = new Map<string, StaffShift>();
   for (const raw of (data || []) as unknown[]) {
     if (!raw || typeof raw !== "object") continue;
     const row = raw as Record<string, unknown>;
@@ -358,7 +358,7 @@ async function loadStaffShiftsForDate(db: ReturnType<typeof createAdminClient>, 
     const endTime = typeof row.end_time === "string" ? row.end_time : "";
     if (!workDate || !startTime || !endTime) continue;
     const userIds = Array.isArray(row.user_ids) ? row.user_ids.map(value => String(value)).filter(Boolean) : [];
-    const shift: StaffShift & { start_epoch?: number | string | null } = {
+    const shift: StaffShift = {
       work_date: workDate, location, start_time: startTime, end_time: endTime, user_ids: userIds,
       ...(typeof row.start_epoch === "number" || typeof row.start_epoch === "string" ? { start_epoch: row.start_epoch } : {}),
     };
