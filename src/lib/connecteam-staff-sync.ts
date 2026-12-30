@@ -85,7 +85,7 @@ function validateSession(cookie: unknown, csrf: unknown): ConnecteamSession {
   const normalizedCookie = cookie.trim();
   const normalizedCsrf = csrf.trim();
   if (!normalizedCookie || !normalizedCsrf) throw new Error("Both Connecteam session fields are required.");
-  if (/[\\r\\n]/.test(normalizedCookie) || /[\\r\\n]/.test(normalizedCsrf)) throw new Error("Session values must not contain line breaks.");
+  if (/[\r\n]/.test(normalizedCookie) || /[\r\n]/.test(normalizedCsrf)) throw new Error("Session values must not contain line breaks.");
   if (normalizedCookie.length > 12000 || normalizedCsrf.length > 2048) throw new Error("Connecteam session data is too long.");
   return { cookie: normalizedCookie, csrf: normalizedCsrf, source: "stored" };
 }
@@ -93,7 +93,7 @@ async function loadSessionCandidates(): Promise<ConnecteamSession[]> {
   const candidates: ConnecteamSession[] = [];
   const envCookie = process.env.CONNECTEAM_COOKIE?.trim();
   const envCsrf = process.env.CONNECTEAM_CSRF_TOKEN?.trim();
-  if (envCookie && envCsrf && !/[\\r\\n]/.test(envCookie) && !/[\\r\\n]/.test(envCsrf)) {
+  if (envCookie && envCsrf && !/[\r\n]/.test(envCookie) && !/[\r\n]/.test(envCsrf)) {
     candidates.push({ cookie: envCookie, csrf: envCsrf, source: "environment" });
   }
   try {
@@ -175,7 +175,7 @@ async function requestConnecteam<T>(path: string, method: "GET" | "POST", body?:
       } catch (error) {
         lastError = error;
         const message = error instanceof Error ? error.message : String(error);
-        if (/HTTP 4\\d\\d|API error/i.test(message) || attempt >= 2) break;
+        if (/HTTP 4\d\d|API error/i.test(message) || attempt >= 2) break;
         await new Promise(resolve => setTimeout(resolve, 400 * (attempt + 1)));
       }
     }
