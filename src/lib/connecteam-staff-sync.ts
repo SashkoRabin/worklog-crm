@@ -80,6 +80,15 @@ function decryptSession(value: string) {
   decipher.setAuthTag(Buffer.from(tag, "base64"));
   return Buffer.concat([decipher.update(Buffer.from(encrypted, "base64")), decipher.final()]).toString("utf8");
 }
+function normalizeHeaderValue(value: string) {
+  // Fetch's Headers implementation only accepts ByteString values. Cookie/CSRF
+  // headers should be ASCII, but some copied sessions contain raw Unicode.
+  // Percent-encode only non-ASCII code points instead of crashing the request.
+  return value.replace(/[^\\x00-\\x7F]/g, (character) =>
+    encodeURIComponent(character).replace(/%[0-9a-f]{2}/gi, (byte) => byte.toUpperCase())
+  );
+}
+
 function validateSession(cookie: unknown, csrf: unknown): ConnecteamSession {
   if (typeof cookie !== "string" || typeof csrf !== "string") throw new Error("Provide both the Connecteam Cookie header and CSRF token.");
   const normalizedCookie = cookie.trim();
