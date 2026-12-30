@@ -4,7 +4,7 @@ import { createAdminClient, telegramApi } from "@/lib/telegram-server";
 import { ADMIN_TELEGRAM_ID, ADMIN_USERNAME, copy, getLanguage, type Lang, type Update } from "./config";
 import { escapeHtml } from "./utils";
 import { menuKeyboard, sendMenu } from "./menu";
-import { showStaffHome, showStaffScheduleHome, showStaffLocations, showStaffDates, showStaffForDate, showStaffAllDates, showStaffAllForDate, showStaffEmployees, showStaffEmployeeWeek } from "./features/staff";
+import { showStaffHome, showStaffScheduleHome, showStaffLocations, showStaffDates, showStaffForDate, showStaffAllDates, showStaffAllForDate, showStaffEmployees, showStaffEmployeeWeek, showStaffScheduleLocations, showStaffScheduleShifts } from "./features/staff";
 import { showSchedule, showMonthShifts, showEarnings, showGuide, showScheduleMenu, showUpcomingShifts, toggleReminders } from "./features/dashboard";
 import { showStaffLeaderboard } from "./features/staff-leaderboard";
 import { reconcileCurrentMonth } from "./features/shift-reconciliation";
@@ -165,6 +165,20 @@ export async function handleTelegramWebhook(request: Request) {
               else if (parts[2] === "dates") await showStaffDates(chat, Number(parts[3]), messageId);
               else console.warn("Unknown staff back callback", q.data);
               break;
+            case "shiftloc": {
+              const mode = parts[2] as "upcoming" | "month" | "week";
+              const locationIndex = parts[3] === "all" ? "all" : Number(parts[3]);
+              if (["upcoming", "month", "week"].includes(mode) && (locationIndex === "all" || Number.isInteger(locationIndex))) {
+                await showStaffScheduleShifts(chat, mode, locationIndex, messageId);
+              } else console.warn("Invalid staff shift location callback", q.data);
+              break;
+            }
+            case "shifts": {
+              const mode = parts[2] as "upcoming" | "month" | "week";
+              if (["upcoming", "month", "week"].includes(mode)) await showStaffScheduleLocations(chat, mode, messageId);
+              else console.warn("Invalid staff shifts callback", q.data);
+              break;
+            }
             case "leaderboard": await showStaffLeaderboard(chat, messageId); break;
             case "waiting": await showWaitingShifts(chat, messageId); break;
             case "employees": await showStaffEmployees(chat, Number(parts[2] || 0), messageId); break;
