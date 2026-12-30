@@ -135,6 +135,64 @@ export async function handleTelegramWebhook(request: Request) {
         return NextResponse.json({ ok: true });
       }
       if (chat === undefined) return NextResponse.json({ ok: true });
+      // Staff callbacks are acknowledged and dispatched before any Supabase account lookup.
+      // This prevents a slow or missing account query from leaving every staff button spinning.
+      if (q.data?.startsWith("staff:")) {
+        try {
+          await telegramApi("answerCallbackQuery", { callback_query_id: q.id });
+        } catch (ackError) {
+          console.warn("Could not acknowledge staff callback", ackError);
+        }
+        if (q.from.id !== ADMIN_TELEGRAM_ID) {
+          try { await telegramApi("sendMessage", { chat_id: chat, text: "Недостаточно прав." }); } catch {}
+          return NextResponse.json({ ok: true });
+        }
+        const parts = q.data.split(":");
+        const messageId = q.message?.message_id;
+        try {
+          switch (parts[1]) {
+            case "home": await showStaffHome(chat, messageId); break;
+            case "schedule": await showStaffScheduleHome(chat, messageId); break;
+            case "loc": await showStaffDates(chat, Number(parts[2]), messageId); break;
+            case "date": await showStaffForDate(chat, Number(parts[2]), parts[3], messageId); break;
+            case "all":
+              if (parts[2] === "dates") await showStaffAllDates(chat, messageId);
+              else if (parts[2] === "date") await showStaffAllForDate(chat, parts[3], messageId);
+              else console.warn("Unknown staff all callback", q.data);
+              break;
+            case "back":
+              if (parts[2] === "loc") await showStaffLocations(chat, messageId);
+              else if (parts[2] === "dates") await showStaffDates(chat, Number(parts[3]), messageId);
+              else console.warn("Unknown staff back callback", q.data);
+              break;
+            case "leaderboard": await showStaffLeaderboard(chat, messageId); break;
+            case "waiting": await showWaitingShifts(chat, messageId); break;
+            case "employees": await showStaffEmployees(chat, Number(parts[2] || 0), messageId); break;
+            case "person": await showStaffEmployeeWeek(chat, parts[2] || "", Number(parts[3] || 0), messageId); break;
+            case "noop": break;
+            case "menu": {
+              if (messageId) {
+                try { await telegramApi("deleteMessage", { chat_id: chat, message_id: messageId }); }
+                catch (deleteError) { console.warn("Could not remove staff flow message", deleteError); }
+              }
+              const { data: adminAccount, error: adminAccountError } = await db.from("telegram_accounts")
+                .select("language,reminders_enabled").eq("telegram_user_id", q.from.id).maybeSingle();
+              if (adminAccountError) throw adminAccountError;
+              await sendMenu(chat, getLanguage(adminAccount?.language), Boolean(adminAccount?.reminders_enabled), true, q.from.id);
+              break;
+            }
+            default: console.warn("Unknown staff callback action", q.data);
+          }
+        } catch (staffCallbackError) {
+          console.error("Staff callback failed", { data: q.data, error: staffCallbackError });
+          try {
+            await telegramApi("sendMessage", { chat_id: chat, text: "⚠️ Не удалось выполнить действие. Проверь журналы Vercel для /api/telegram/webhook." });
+          } catch (notifyError) {
+            console.error("Could not notify about staff callback failure", notifyError);
+          }
+        }
+        return NextResponse.json({ ok: true });
+      }
       if (q.data?.startsWith("broadcast:")) {
         if (q.from.id !== ADMIN_TELEGRAM_ID) {
           await telegramApi("answerCallbackQuery", { callback_query_id: q.id, text: "Недостаточно прав.", show_alert: true });
