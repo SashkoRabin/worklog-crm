@@ -311,27 +311,67 @@ export async function showStaffDates(chat: number, index: number, messageId?: nu
     staffNav(index, "loc"),
   ]);
 }
+async function syncStaffScheduleAutomatically(date: string): Promise<string | null> {
+  const secret = process.env.CRON_SECRET?.trim();
+  const deployment = process.env.VERCEL_URL?.trim();
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || (deployment ? `https://${deployment}` : "");
+  if (!secret || !baseUrl) return "Автообновление недоступно: не настроены CRON_SECRET или адрес приложения.";
+  try {
+    const response = await fetch(`${baseUrl}/api/connecteam/staff-sync?month=${encodeURIComponent(date.slice(0, 7))}`, {
+      method: "GET",
+      headers: { authorization: `Bearer ${secret}`, accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(55_000),
+    });
+    const body = await response.json().catch(() => null) as { error?: string; shifts?: number } | null;
+    if (!response.ok || !body?.shifts) {
+      return body?.error || `Автосинхронизация завершилась с HTTP ${response.status}.`;
+    }
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : "Не удалось выполнить автоматическую синхронизацию.";
+  }
+}
+async function loadStaffShiftsForDate(db: ReturnType<typeof createAdminClient>, date: string) {
+  const dayStart = pragueMidnightEpoch(date);
+  const nextDayStart = pragueMidnightEpoch(addDays(date, 1));
+  const [byDate, byEpoch] = await Promise.all([
+    db.from("connecteam_staff_shifts").select("work_date,location,start_time,end_time,user_ids,start_epoch").eq("work_date", date),
+    db.from("connecteam_staff_shifts").select("work_date,location,start_time,end_time,user_ids,start_epoch").gte("start_epoch", dayStart).lt("start_epoch", nextDayStart),
+  ]);
+  if (byDate.error) throw byDate.error;
+  if (byEpoch.error) throw byEpoch.error;
+  const unique = new Map<string, StaffShift & { start_epoch?: number | string | null }>();
+  for (const shift of [...(byDate.data || []), ...(byEpoch.data || [])] as (StaffShift & { start_epoch?: number | string | null })[]) {
+    const key = `${shift.work_date}|${shift.start_epoch ?? ""}|${shift.start_time}|${shift.end_time}|${shift.location}`;
+    unique.set(key, shift);
+  }
+  return [...unique.values()]
+    .filter(shift => shift.work_date === date || (shift.start_epoch != null && pragueDateFromEpoch(Number(shift.start_epoch)) === date))
+    .map(shift => ({ ...shift, work_date: shift.start_epoch != null ? pragueDateFromEpoch(Number(shift.start_epoch)) : shift.work_date }))
+    .sort((left, right) => left.start_time.localeCompare(right.start_time));
+}
+
 export async function showStaffForDate(chat: number, index: number, mode: string, messageId?: number) {
   const location = STAFF_LOCATIONS[index]; if (!location) return;
   const today = staffToday(), date = mode === "y" ? addDays(today, -1) : mode === "n" ? addDays(today, 1) : today;
   const db = createAdminClient();
-  const dayStart = pragueMidnightEpoch(date);
-  const nextDayStart = pragueMidnightEpoch(addDays(date, 1));
-  const { data, error } = await db.from("connecteam_staff_shifts")
-    .select("work_date,location,start_time,end_time,user_ids,start_epoch")
-    .or(`work_date.eq.${date},and(start_epoch.gte.${dayStart},start_epoch.lt.${nextDayStart})`)
-    .order("start_time", { ascending: true });
-  if (error) throw error;
   const normalizeLocation = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim();
   const normalizeTarget = normalizeLocation(location);
-  const allDateShifts = ((data || []) as (StaffShift & { start_epoch?: number | string | null })[])
-    .filter(shift => shift.work_date === date || (shift.start_epoch != null && pragueDateFromEpoch(Number(shift.start_epoch)) === date))
-    .map(shift => ({ ...shift, work_date: shift.start_epoch != null ? pragueDateFromEpoch(Number(shift.start_epoch)) : shift.work_date }))
-    .sort((left, right) => left.start_time.localeCompare(right.start_time));
-  const shifts = allDateShifts.filter(shift => {
+  const matchesLocation = (shift: StaffShift) => {
     const actual = normalizeLocation(shift.location || "");
     return actual === normalizeTarget || actual.startsWith(normalizeTarget + " ") || actual.includes(" " + normalizeTarget + " ") || actual.endsWith(" " + normalizeTarget);
-  });
+  };
+  let allDateShifts = await loadStaffShiftsForDate(db, date);
+  let shifts = allDateShifts.filter(matchesLocation);
+  let syncError: string | null = null;
+  if (!shifts.length) {
+    syncError = await syncStaffScheduleAutomatically(date);
+    if (!syncError) {
+      allDateShifts = await loadStaffShiftsForDate(db, date);
+      shifts = allDateShifts.filter(matchesLocation);
+    }
+  }
   const ids = [...new Set(shifts.flatMap(shift => (shift.user_ids || []).map(String)))];
   const { data: users, error: usersError } = await db.from("connecteam_staff_users").select("connecteam_user_id,first_name,last_name").in("connecteam_user_id", ids.length ? ids : ["__none__"]);
   if (usersError) throw usersError;
@@ -341,7 +381,7 @@ export async function showStaffForDate(chat: number, index: number, mode: string
     const availableLocations = [...new Set(allDateShifts.map(shift => shift.location).filter(Boolean))];
     lines.push("На выбранной точке смен на эту дату не найдено.");
     if (availableLocations.length) lines.push("", "<i>Другие локации, для которых смены есть в базе:</i>", ...availableLocations.slice(0, 12).map(value => "• " + escapeHtml(value)));
-    else lines.push("", "<i>В базе вообще нет смен за эту дату. Проверь синхронизацию Connecteam.</i>");
+    else lines.push("", "<i>В базе нет смен за эту дату после автоматической проверки.</i>", syncError ? `<i>Причина: ${escapeHtml(syncError.slice(0, 500))}</i>` : "<i>Connecteam API и база не вернули смены. Проверь настройки сессии и синхронизации.</i>");
   } else {
     let listedEmployees = 0;
     for (const shift of shifts) {
