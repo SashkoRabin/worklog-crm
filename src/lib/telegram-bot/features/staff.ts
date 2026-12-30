@@ -383,12 +383,17 @@ export async function showStaffForDate(chat: number, index: number, mode: string
   const { data: users, error: usersError } = await db.from("connecteam_staff_users").select("connecteam_user_id,first_name,last_name").in("connecteam_user_id", ids.length ? ids : ["__none__"]);
   if (usersError) throw usersError;
   const names = new Map((users || []).map(user => [String(user.connecteam_user_id), `${user.first_name} ${user.last_name}`.trim()]));
-  const lines = [`📍 <b>${escapeHtml(location)}</b>`, `📅 ${formatDate(date, "ru")}`, ""];
+  const safeDate = typeof date === "string" ? date : String(date ?? "");
+  const lines = [`📍 <b>${escapeHtml(String(location))}</b>`, `📅 ${formatDate(safeDate, "ru")}`, ""];
   if (!shifts.length) {
-    const availableLocations = [...new Set(allDateShifts.map(shift => shift.location).filter(Boolean))];
+    const availableLocations = [...new Set(allDateShifts.map(shift => typeof shift.location === "string" ? shift.location : "").filter(Boolean))];
     lines.push("На выбранной точке смен на эту дату не найдено.");
-    if (availableLocations.length) lines.push("", "<i>Другие локации, для которых смены есть в базе:</i>", ...availableLocations.slice(0, 12).map(value => "• " + escapeHtml(value)));
-    else lines.push("", "<i>В базе нет смен за эту дату после автоматической проверки.</i>", syncError ? `<i>Причина: ${escapeHtml(syncError.slice(0, 500))}</i>` : "<i>Connecteam API и база не вернули смены. Проверь настройки сессии и синхронизации.</i>");
+    if (availableLocations.length) {
+      lines.push("", "<i>Другие локации, для которых смены есть в базе:</i>", ...availableLocations.slice(0, 12).map(value => "• " + escapeHtml(value)));
+    } else {
+      const safeSyncError = typeof syncError === "string" ? syncError : syncError == null ? "" : JSON.stringify(syncError);
+      lines.push("", "<i>В базе нет смен за эту дату после автоматической проверки.</i>", safeSyncError ? `<i>Причина: ${escapeHtml(safeSyncError.slice(0, 500))}</i>` : "<i>Connecteam API и база не вернули смены. Проверь настройки сессии и синхронизации.</i>");
+    }
   } else {
     let listedEmployees = 0;
     for (const shift of shifts) {
