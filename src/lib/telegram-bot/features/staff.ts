@@ -1,4 +1,5 @@
 import { createAdminClient, telegramApi } from "@/lib/telegram-server";
+import { syncConnecteamStaffSchedule } from "@/lib/connecteam-staff-sync";
 
 import { addDays, escapeHtml, formatDate } from "../utils";
 
@@ -312,31 +313,23 @@ export async function showStaffDates(chat: number, index: number, messageId?: nu
   ]);
 }
 async function syncStaffScheduleAutomatically(date: string, requestedLocation: string): Promise<string | null> {
-  const secret = process.env.CRON_SECRET?.trim();
-  const deployment = process.env.VERCEL_URL?.trim();
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim() || (deployment ? `https://${deployment}` : "");
-  if (!secret || !baseUrl) return "Автообновление недоступно: не настроены CRON_SECRET или адрес приложения.";
   try {
-    const response = await fetch(`${baseUrl}/api/connecteam/staff-sync?month=${encodeURIComponent(date.slice(0, 7))}`, {
-      method: "GET",
-      headers: { authorization: `Bearer ${secret}`, accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(55_000),
-    });
-    const body = await response.json().catch(() => null) as { error?: string; shifts?: number; locations?: string[] } | null;
-    if (!response.ok || !body?.shifts) {
-      return body?.error || `Автосинхронизация завершилась с HTTP ${response.status}.`;
-    }
+    // Invoke the shared sync service directly. A self-fetch to Vercel can be
+    // blocked by Deployment Protection before the route receives CRON_SECRET.
+    const result = await syncConnecteamStaffSchedule(date.slice(0, 7));
+    if (!result.shifts) return "Connecteam не вернул смены для выбранного периода.";
     const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim();
     const target = normalize(requestedLocation);
-    const locationFound = (body.locations || []).some(value => {
+    const locationFound = result.locations.some(value => {
       const actual = normalize(value);
       return actual === target || actual.startsWith(target + " ") || actual.includes(" " + target + " ") || actual.endsWith(" " + target);
     });
-    if (!locationFound) return `Синхронизация прошла (${body.shifts} смен), но точка «${requestedLocation}» не найдена в ответе Connecteam. Локации: ${(body.locations || []).slice(0, 15).join(", ") || "не переданы"}.`;
+    if (!locationFound) return `Синхронизация прошла (${result.shifts} смен), но точка «${requestedLocation}» не найдена в Connecteam. Локации: ${result.locations.slice(0, 15).join(", ") || "не переданы"}.`;
     return null;
   } catch (error) {
-    return error instanceof Error ? error.message : "Не удалось выполнить автоматическую синхронизацию.";
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("Automatic Connecteam staff sync failed", { date, requestedLocation, error });
+    return message;
   }
 }
 async function loadStaffShiftsForDate(db: ReturnType<typeof createAdminClient>, date: string) {
