@@ -83,6 +83,29 @@ function staffToday() {
   const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map(x => [x.type, x.value]));
   return `${p.year}-${p.month}-${p.day}`;
 }
+function pragueMidnightEpoch(date: string) {
+  const [year, month, day] = date.split("-").map(Number);
+  const target = Date.UTC(year, month - 1, day);
+  let guess = target;
+  for (let i = 0; i < 3; i++) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+    }).formatToParts(new Date(guess)).map(part => [part.type, part.value]));
+    const represented = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+    const delta = target - represented;
+    guess += delta;
+    if (delta === 0) break;
+  }
+  return Math.floor(guess / 1000);
+}
+function pragueDateFromEpoch(value: number) {
+  const seconds = value > 1_000_000_000_000 ? value / 1000 : value;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Prague", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date(seconds * 1000)).map(part => [part.type, part.value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
 function staffNav(index?: number, backTo: "loc" | "dates" = "loc") {
   return [{ text: "⬅️ Назад", callback_data: backTo === "loc" ? "staff:back:loc" : `staff:back:dates:${index}` }, { text: "🏠 В меню", callback_data: "staff:menu" }];
 }
@@ -292,14 +315,19 @@ export async function showStaffForDate(chat: number, index: number, mode: string
   const location = STAFF_LOCATIONS[index]; if (!location) return;
   const today = staffToday(), date = mode === "y" ? addDays(today, -1) : mode === "n" ? addDays(today, 1) : today;
   const db = createAdminClient();
+  const dayStart = pragueMidnightEpoch(date);
+  const nextDayStart = pragueMidnightEpoch(addDays(date, 1));
   const { data, error } = await db.from("connecteam_staff_shifts")
-    .select("work_date,location,start_time,end_time,user_ids")
-    .eq("work_date", date)
+    .select("work_date,location,start_time,end_time,user_ids,start_epoch")
+    .or(`work_date.eq.${date},and(start_epoch.gte.${dayStart},start_epoch.lt.${nextDayStart})`)
     .order("start_time", { ascending: true });
   if (error) throw error;
   const normalizeLocation = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("en").replace(/[^a-z0-9]+/g, " ").trim();
   const normalizeTarget = normalizeLocation(location);
-  const allDateShifts = (data || []) as StaffShift[];
+  const allDateShifts = ((data || []) as (StaffShift & { start_epoch?: number | string | null })[])
+    .filter(shift => shift.work_date === date || (shift.start_epoch != null && pragueDateFromEpoch(Number(shift.start_epoch)) === date))
+    .map(shift => ({ ...shift, work_date: shift.start_epoch != null ? pragueDateFromEpoch(Number(shift.start_epoch)) : shift.work_date }))
+    .sort((left, right) => left.start_time.localeCompare(right.start_time));
   const shifts = allDateShifts.filter(shift => {
     const actual = normalizeLocation(shift.location || "");
     return actual === normalizeTarget || actual.startsWith(normalizeTarget + " ") || actual.includes(" " + normalizeTarget + " ") || actual.endsWith(" " + normalizeTarget);
